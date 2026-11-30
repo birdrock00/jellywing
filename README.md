@@ -19,6 +19,8 @@ This project was made for personal use, but contributions are welcome. Please op
 * Media service integration with notification
 * Favorites and playlists
 * Playback history reporting
+* Favorite the playing song from outside the app - an exported broadcast a voice assistant
+  or task runner can send, so the heart does not need the screen on or unlocked
 * Filter content by library
 
 ## Recent Changes
@@ -28,6 +30,11 @@ This project was made for personal use, but contributions are welcome. Please op
 * Updated source packages, resources, tests, ProGuard rules, and XML view references for the new namespace
 * Added a playback reset before loading a selected song to avoid stale streams after network loss
 * Updated the GitHub Actions release workflow to use the Actions-provided token for release creation
+* Added `ExternalControlReceiver` and the `.favorite` / `.toggle.favorite` service actions, so
+  an outside app can favorite the playing song without driving the player UI
+* Route every favorite write through one `MusicUtil.setFavorite` path, and log the whole flow
+  under the `FavoriteFlow` tag (the write, the playback reports held back to protect it, and
+  the moment the guard lifts)
 
 ## Issues
 

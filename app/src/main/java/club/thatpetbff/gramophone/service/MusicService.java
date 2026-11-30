@@ -26,6 +26,8 @@ import android.os.Process;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
+import android.text.TextUtils;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -50,6 +52,7 @@ import club.thatpetbff.gramophone.service.playback.LocalPlayer;
 import club.thatpetbff.gramophone.service.playback.Playback;
 import club.thatpetbff.gramophone.service.playback.PlaybackListener;
 import club.thatpetbff.gramophone.service.receivers.MediaButtonIntentReceiver;
+import club.thatpetbff.gramophone.util.MusicUtil;
 import club.thatpetbff.gramophone.util.PreferenceUtil;
 import club.thatpetbff.gramophone.util.Util;
 import club.thatpetbff.gramophone.views.widgets.AppWidgetAlbum;
@@ -88,6 +91,18 @@ public class MusicService extends Service implements SharedPreferences.OnSharedP
     public static final String ACTION_REWIND = PACKAGE_NAME + ".rewind";
     public static final String ACTION_QUIT = PACKAGE_NAME + ".quit";
     public static final String ACTION_PENDING_QUIT = PACKAGE_NAME + ".quit.pending";
+    /**
+     * Favorite the song that is playing, without ever un-favoriting it: asking twice is the
+     * same as asking once. This is the entry point for control from outside the app
+     * ({@link club.thatpetbff.gramophone.service.receivers.ExternalControlReceiver}), where
+     * the sender cannot see the heart and a flip would be a coin toss.
+     */
+    public static final String ACTION_FAVORITE = PACKAGE_NAME + ".favorite";
+    /**
+     * Flip the favorite flag of the playing song either way. For senders that mirror a
+     * physical control, e.g. a headset or remote favorite key.
+     */
+    public static final String ACTION_TOGGLE_FAVORITE = PACKAGE_NAME + ".toggle.favorite";
 
     public static final String INTENT_EXTRA_PLAYLIST = PACKAGE_NAME + ".extra.playlist";
     public static final String INTENT_EXTRA_SHUFFLE = PACKAGE_NAME + ".extra.shuffle";
@@ -401,6 +416,22 @@ public class MusicService extends Service implements SharedPreferences.OnSharedP
                     case ACTION_PENDING_QUIT:
                         pendingQuit = true;
                         break;
+                    case ACTION_FAVORITE:
+                    case ACTION_TOGGLE_FAVORITE: {
+                        // Deliberately not launched from an activity: a voice command reaches
+                        // this while the screen is off, so it has to work with no UI at all.
+                        final Song current = queueManager.getCurrentSong();
+                        if (current == null || TextUtils.isEmpty(current.id)) {
+                            Log.i(MusicUtil.FAVORITE_LOG, action + ": nothing is playing");
+                            break;
+                        }
+                        if (ACTION_FAVORITE.equals(action)) {
+                            MusicUtil.setFavorite(current, true);
+                        } else {
+                            MusicUtil.toggleFavorite(current);
+                        }
+                        break;
+                    }
                 }
             }
         }
@@ -816,6 +847,8 @@ public class MusicService extends Service implements SharedPreferences.OnSharedP
 
         private ScheduledExecutorService executorService;
         private Future<?> task;
+        /** Guards against logging the same held-back report once every 10 s. */
+        private String lastSuppressedProgressLog;
 
         public ProgressHandler(MusicService service, Looper looper) {
             super(looper);
@@ -855,9 +888,14 @@ public class MusicService extends Service implements SharedPreferences.OnSharedP
             // rewrite its user data from the server's stale session instance; hold it
             // back for as long as that item is the current one.
             if (isServerReportSuppressed(current.id)) {
+                Log.i(MusicUtil.FAVORITE_LOG, "held back Start report for " + current.id);
                 return;
             }
 
+            if (sSuppressServerReportsForItemId != null) {
+                Log.i(MusicUtil.FAVORITE_LOG, "report suppression lifted: current song is now "
+                        + current.id);
+            }
             clearServerReportSuppression();
 
             PlaybackStartInfo startInfo = new PlaybackStartInfo();
@@ -887,8 +925,15 @@ public class MusicService extends Service implements SharedPreferences.OnSharedP
             // reverted by the next tick. Do not report (nor mark played) for an item
             // whose favorite state was just toggled; see MusicUtil.toggleFavorite.
             if (isServerReportSuppressed(current.id)) {
+                // Once per armed guard, not once per tick - this runs every 10 s.
+                if (!current.id.equals(lastSuppressedProgressLog)) {
+                    lastSuppressedProgressLog = current.id;
+                    Log.i(MusicUtil.FAVORITE_LOG,
+                            "held back Progress reports for " + current.id);
+                }
                 return;
             }
+            lastSuppressedProgressLog = null;
 
             // TODO these cause a wrong thread error
             long progress = mService.get().getSongProgressMillis();

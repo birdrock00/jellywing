@@ -79,6 +79,21 @@
             android:name=".service.MusicService"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!--
+            Voice / external "favorite this song". See ExternalControlReceiver for why this is
+            exported and what a stranger on the device can and cannot do with it.
+            ${applicationId} keeps the action in step with the application id, so the debug
+            build (suffixed) does not answer to the release build's action or the other way.
+        -->
+        <receiver
+            android:name=".service.receivers.ExternalControlReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="${applicationId}.favorite" />
+                <action android:name="${applicationId}.toggle.favorite" />
+            </intent-filter>
+        </receiver>
+
         <receiver android:name=".service.receivers.MediaButtonIntentReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />

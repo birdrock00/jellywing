@@ -227,8 +227,29 @@ public class MusicUtil {
         return value == null || value.trim().isEmpty();
     }
 
+    /**
+     * Log tag for everything that can move a favorite, including the playback reports that
+     * are held back to protect one. A favorite that "disappears" is otherwise impossible to
+     * attribute: the server happily re-persists a stale session snapshot with no trace of
+     * the client that caused it.
+     */
+    public static final String FAVORITE_LOG = "FavoriteFlow";
+
     public static void toggleFavorite(Song song) {
+        setFavorite(song, song == null || !song.favorite);
+    }
+
+    /**
+     * Set the favorite flag of one song on the server and keep the UI honest about it.
+     * <p>
+     * Used by the heart button (any direction) and by the external entry points
+     * ({@link MusicService#ACTION_FAVORITE} and {@link MusicService#ACTION_TOGGLE_FAVORITE}).
+     * The assistant-facing one asks for a state instead of a flip: a phrase repeated by a
+     * misheard command or a retry must not un-favorite what the first one just favorited.
+     */
+    public static void setFavorite(Song song, boolean desired) {
         if (song == null || TextUtils.isEmpty(song.id)) {
+            Log.i(FAVORITE_LOG, "ignored: no song");
             return;
         }
 
@@ -238,7 +259,14 @@ public class MusicUtil {
         App.ensureAuthenticatedApiClient();
 
         final boolean previous = song.favorite;
-        final boolean desired = !previous;
+        if (previous == desired) {
+            // Nothing to write. Note that this is the app's own cached state, which can be
+            // stale if the server dropped the favorite behind our back; callers that know
+            // the server state (the assistant pre-check) simply do not ask in that case.
+            Log.i(FAVORITE_LOG, "no write: " + song.id + " already favorite=" + desired
+                    + " in app state");
+            return;
+        }
         song.favorite = desired;
 
         // While an item is the playing one, every server playback report rewrites its user
@@ -248,6 +276,8 @@ public class MusicUtil {
         // session from current database data, so reports become harmless again. Persisted:
         // reopening the app used to fire Sessions/Playing restores that reverted the
         // favorite before the user even reached the tab again.
+        Log.i(FAVORITE_LOG, "writing favorite=" + desired + " for " + song.id
+                + " and arming report suppression for it");
         MusicService.sSuppressServerReportsForItemId = song.id;
         App.getInstance().getSharedPreferences(MusicService.GUARD_PREFS, Context.MODE_PRIVATE)
                 .edit().putString(MusicService.GUARD_KEY, song.id).apply();
@@ -255,6 +285,7 @@ public class MusicUtil {
         String user = App.getApiClient().getCurrentUserId();
         if (TextUtils.isEmpty(user)) {
             song.favorite = previous;
+            Log.w(FAVORITE_LOG, "write dropped for " + song.id + ": no logged-in user id");
             toast(R.string.favorite_failed);
             return;
         }
@@ -265,6 +296,8 @@ public class MusicUtil {
                     // The server response is the source of truth.
                     song.favorite = data != null && data.getIsFavorite();
                     FavoritesStore.notifyChanged();
+                    Log.i(FAVORITE_LOG, "server accepted favorite=" + song.favorite + " for "
+                            + song.id);
                     toast(song.favorite
                             ? R.string.action_add_to_favorites
                             : R.string.action_remove_from_favorites);
@@ -280,10 +313,14 @@ public class MusicUtil {
                                         new Response<UserItemDataDto>() {
                                             @Override
                                             public void onResponse(UserItemDataDto ignored) {
+                                                Log.i(FAVORITE_LOG, "re-assert confirmed for "
+                                                        + song.id);
                                             }
 
                                             @Override
                                             public void onError(Exception exception) {
+                                                Log.w(FAVORITE_LOG, "re-assert failed for "
+                                                        + song.id, exception);
                                             }
                                         });
                             }
@@ -302,6 +339,8 @@ public class MusicUtil {
                     // an opposite DELETE that silently "unfavorites" nothing.
                     song.favorite = previous;
                     FavoritesStore.notifyChanged();
+                    Log.w(FAVORITE_LOG, "server refused favorite=" + desired + " for " + song.id,
+                            exception);
                     toast(R.string.favorite_failed);
                 }
             }
