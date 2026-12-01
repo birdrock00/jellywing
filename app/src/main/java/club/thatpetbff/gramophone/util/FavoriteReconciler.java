@@ -43,8 +43,18 @@ import club.thatpetbff.gramophone.App;
 public final class FavoriteReconciler {
 
     private static final long CHECK_MS = 10_000L;
-    /** Checks that must agree before the reconciler retires: no flush has landed in that span. */
-    private static final long QUIET_PERIOD_MS = 180_000L;
+    /**
+     * How long the server must agree before the reconciler retires: no flush has landed in
+     * that span, so the session that wanted the old value is gone.
+     * <p>
+     * Measured, twice, on a phone playing the toggled song with every report held back: the
+     * write was silently reverted 3 min 53 s and 5 min 26 s after it was accepted. A quiet
+     * period under that - three minutes, the first value here - lets the reconciler retire
+     * first and then lose the favorite exactly as before; it even logs "server steady on
+     * true" on its way out, which is how that was caught. Eight minutes clears both
+     * observations without needing a second guess.
+     */
+    private static final long QUIET_PERIOD_MS = 480_000L;
     /** Give up eventually even if the server keeps disagreeing. */
     private static final long HARD_CAP_MS = 30 * 60_000L;
     private static final int MAX_CORRECTIONS = 20;
