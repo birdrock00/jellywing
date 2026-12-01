@@ -193,6 +193,7 @@ public final class LibraryDeleteUtil {
      * Runs after the advance so the next session report already names the new item.
      */
     private static void clearSuppressionIfOurs(String itemId) {
+        FavoriteReconciler.stop(itemId);
         if (MusicService.isServerReportSuppressed(itemId)) {
             MusicService.clearServerReportSuppression();
         }

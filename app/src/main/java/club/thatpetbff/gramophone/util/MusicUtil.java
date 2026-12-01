@@ -298,6 +298,10 @@ public class MusicUtil {
                     FavoritesStore.notifyChanged();
                     Log.i(FAVORITE_LOG, "server accepted favorite=" + song.favorite + " for "
                             + song.id);
+                    // The server's own session bookkeeping still holds the pre-write value
+                    // and will flush it back later (FavoriteReconciler documents the
+                    // measurement), so "accepted" is not the end of the story.
+                    FavoriteReconciler.start(song.id, desired);
                     toast(song.favorite
                             ? R.string.action_add_to_favorites
                             : R.string.action_remove_from_favorites);
