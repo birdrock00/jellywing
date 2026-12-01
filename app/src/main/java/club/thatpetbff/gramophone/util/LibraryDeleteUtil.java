@@ -26,7 +26,8 @@ import org.jellyfin.apiclient.interaction.EmptyResponse;
  */
 public final class LibraryDeleteUtil {
 
-    private static final String TAG = "LibraryDeleteUtil";
+    /** Public so the external trigger can log the request under the same tag. */
+    public static final String TAG = "LibraryDeleteUtil";
 
     /** Outcome of one delete request, mapped once, off the UI (plan note 4). */
     public enum DeleteOutcome {

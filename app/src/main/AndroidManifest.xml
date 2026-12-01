@@ -91,6 +91,7 @@
             <intent-filter>
                 <action android:name="${applicationId}.favorite" />
                 <action android:name="${applicationId}.toggle.favorite" />
+            <action android:name="${applicationId}.delete.library" />
             </intent-filter>
         </receiver>
 

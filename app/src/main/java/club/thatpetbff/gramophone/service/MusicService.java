@@ -52,6 +52,7 @@ import club.thatpetbff.gramophone.service.playback.LocalPlayer;
 import club.thatpetbff.gramophone.service.playback.Playback;
 import club.thatpetbff.gramophone.service.playback.PlaybackListener;
 import club.thatpetbff.gramophone.service.receivers.MediaButtonIntentReceiver;
+import club.thatpetbff.gramophone.util.LibraryDeleteUtil;
 import club.thatpetbff.gramophone.util.MusicUtil;
 import club.thatpetbff.gramophone.util.PreferenceUtil;
 import club.thatpetbff.gramophone.util.Util;
@@ -103,6 +104,22 @@ public class MusicService extends Service implements SharedPreferences.OnSharedP
      * physical control, e.g. a headset or remote favorite key.
      */
     public static final String ACTION_TOGGLE_FAVORITE = PACKAGE_NAME + ".toggle.favorite";
+
+    /**
+     * Delete the song that is playing from the server library. This is what a voice command
+     * of "I do not like this" means to the user who set it up, and it is the one external
+     * command here that cannot be taken back: the item and its file go away for every client
+     * and every device, not just this one.
+     * <p>
+     * Inside the app the same call sits behind a confirmation dialog
+     * ({@link club.thatpetbff.gramophone.dialogs.DeleteFromLibraryDialog}). The external path
+     * has no dialog because there is nothing to confirm on - a command that arrives with the
+     * screen off would otherwise have to ask twice and say nothing the first time. That is a
+     * deliberate trade, not an oversight: whoever can send this broadcast can delete whatever
+     * the logged-in user is playing, which is why the receiver takes an explicit component
+     * and the action name is not something to hand out casually.
+     */
+    public static final String ACTION_DELETE_LIBRARY = PACKAGE_NAME + ".delete.library";
 
     public static final String INTENT_EXTRA_PLAYLIST = PACKAGE_NAME + ".extra.playlist";
     public static final String INTENT_EXTRA_SHUFFLE = PACKAGE_NAME + ".extra.shuffle";
@@ -416,6 +433,20 @@ public class MusicService extends Service implements SharedPreferences.OnSharedP
                     case ACTION_PENDING_QUIT:
                         pendingQuit = true;
                         break;
+                    case ACTION_DELETE_LIBRARY: {
+                        final Song current = queueManager.getCurrentSong();
+                        if (current == null || TextUtils.isEmpty(current.id)) {
+                            Log.i(LibraryDeleteUtil.TAG, action + ": nothing is playing");
+                            break;
+                        }
+                        // Irreversible, so name the thing that is about to be removed in the
+                        // log before the request goes out: if anyone ever asks what the voice
+                        // command took, this is the record.
+                        Log.i(LibraryDeleteUtil.TAG, "external delete request for "
+                                + current.id + " (" + current.title + ")");
+                        LibraryDeleteUtil.deleteFromLibrary(this, current.id);
+                        break;
+                    }
                     case ACTION_FAVORITE:
                     case ACTION_TOGGLE_FAVORITE: {
                         // Deliberately not launched from an activity: a voice command reaches

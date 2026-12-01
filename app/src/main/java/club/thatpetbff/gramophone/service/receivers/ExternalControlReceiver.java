@@ -47,6 +47,11 @@ import club.thatpetbff.gramophone.util.MusicUtil;
  * action itself. Blast radius is deliberately tiny: it can only move the favorite flag of
  * the song the already-logged-in user is playing right now, it authenticates nothing, reads
  * nothing, and does nothing whatsoever when the music service is not running.
+ *
+ * <p>Delete is the exception to "tiny": {@link MusicService#ACTION_DELETE_LIBRARY} removes
+ * the playing item's file from the server for every client. It rides this receiver anyway
+ * because that is where the phone-only trigger has to live, but it is the reason to keep the
+ * component explicit and the action name off anything a third party can reach.
  */
 public class ExternalControlReceiver extends BroadcastReceiver {
 
@@ -54,7 +59,8 @@ public class ExternalControlReceiver extends BroadcastReceiver {
     public void onReceive(final Context context, final Intent intent) {
         final String action = intent.getAction();
         if (!MusicService.ACTION_FAVORITE.equals(action)
-                && !MusicService.ACTION_TOGGLE_FAVORITE.equals(action)) {
+                && !MusicService.ACTION_TOGGLE_FAVORITE.equals(action)
+                && !MusicService.ACTION_DELETE_LIBRARY.equals(action)) {
             return;
         }
 
