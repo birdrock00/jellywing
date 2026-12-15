@@ -93,6 +93,15 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
     private ExoPlayer player;
 
     /**
+     * The one session this service hands out, built on the first bind and
+     * shared by every controller (the official media3 pattern). media3
+     * registers session ids in a static map and rejects a second session
+     * carrying the same default id, so the session must be built exactly
+     * once per service instance.
+     */
+    private MediaLibrarySession session;
+
+    /**
      * Kind+scope needed to expand a real item's children, keyed by the Jellyfin
      * item id. Real items keep their raw Jellyfin id as mediaId (the playback
      * entry point takes that id), so the expansion kind cannot be derived from
@@ -164,15 +173,18 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         currentItemId = null;
         sInstance = null;
         sPlayer = null;
+        session = null;
         sSession = null;
         super.onDestroy();
     }
 
     @Override
-    public MediaLibrarySession onGetSession(MediaSession.ControllerInfo controllerInfo) {
-        MediaLibrarySession session =
-                new MediaLibrarySession.Builder(this, player, callback).build();
-        sSession = session;
+    public synchronized MediaLibrarySession onGetSession(
+            MediaSession.ControllerInfo controllerInfo) {
+        if (session == null) {
+            session = new MediaLibrarySession.Builder(this, player, callback).build();
+            sSession = session;
+        }
         return session;
     }
 
@@ -202,6 +214,23 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
      * degrades to a no-op or the synthetic URI.
      */
     public static void playTrack(String jellyfinItemId) {
+        playTrack(jellyfinItemId, null);
+    }
+
+    /**
+     * Overload carrying the tapped catalog item, so the played MediaItem gets
+     * full metadata (title / artist / album / duration / track number) even when
+     * the item was never emitted through the browse tree. That is the normal
+     * case for car-screen taps: those screens browse through {@link JellyfinApi}
+     * (the data path), not the media session's {@code BrowseCallback}, so the
+     * emitted-items cache is usually empty for a freshly tapped track. Passing
+     * the item the screen already holds fills the metadata gap; {@code null}
+     * keeps the old cache-only behaviour.
+     *
+     * @param item the catalog item being played, or null to rely on the
+     *             emitted-items cache alone.
+     */
+    public static void playTrack(String jellyfinItemId, BaseItemDto item) {
         ExoPlayer player = sPlayer;
         JellywingMediaLibraryService self = sInstance;
         if (player == null || self == null
@@ -234,7 +263,17 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
             }
         }
 
-        MediaItem mediaItem = (emitted != null ? emitted.buildUpon() : new MediaItem.Builder())
+        MediaItem.Builder base;
+        if (emitted != null) {
+            base = emitted.buildUpon();
+        } else {
+            base = new MediaItem.Builder();
+            MediaMetadata metadata = ItemMapper.toMediaMetadata(item);
+            if (metadata != null) {
+                base.setMediaMetadata(metadata);
+            }
+        }
+        MediaItem mediaItem = base
                 .setMediaId(jellyfinItemId)
                 .setUri(uri)
                 .build();

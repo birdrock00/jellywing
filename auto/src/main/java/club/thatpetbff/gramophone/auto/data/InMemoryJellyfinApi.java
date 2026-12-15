@@ -24,6 +24,16 @@ public final class InMemoryJellyfinApi implements JellyfinApi {
     /** Scheme for synthetic stub-stream URIs; never a real server (guardrail). */
     public static final String STUB_URI_SCHEME = "jellywing-stub";
 
+    /**
+     * Gate-only override (debug builds only): when this system property is set,
+     * stub playback uses its value as the stream URI instead of the synthetic
+     * {@code jellywing-stub://} one, so the on-device gate harness can point
+     * the player at a real local audio fixture served over localhost. Unset in
+     * every normal run, so the default behavior — and every unit test — is
+     * unchanged.
+     */
+    public static final String STUB_STREAM_URI_PROPERTY = "jellywing.auto.stubStreamUri";
+
     private final List<BaseItemDto> allItems = new ArrayList<>();
     private final List<BaseItemDto> libraries = new ArrayList<>();
     private final Map<String, List<String>> playlistItemIds = new LinkedHashMap<>();
@@ -34,6 +44,10 @@ public final class InMemoryJellyfinApi implements JellyfinApi {
 
     /** Synthetic stream URI for stub playback (S3 wires it into MediaItem). */
     public static String streamUriFor(String itemId) {
+        String override = System.getProperty(STUB_STREAM_URI_PROPERTY);
+        if (override != null && !override.isEmpty()) {
+            return override;
+        }
         return STUB_URI_SCHEME + "://" + itemId;
     }
 

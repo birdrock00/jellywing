@@ -223,7 +223,7 @@ public class CatalogScreen extends Screen {
                 }
             };
         } else if (kind == LibraryQuery.Kind.SONGS) {
-            click = playListener(id);
+            click = playListener(item);
         } else if (kind == LibraryQuery.Kind.FAVORITES) {
             click = favoriteListener(context, item, id, name);
         }
@@ -231,11 +231,11 @@ public class CatalogScreen extends Screen {
     }
 
     /** Tap-to-play a song row through the S3 static playback entry point. */
-    private OnClickListener playListener(final String itemId) {
+    private OnClickListener playListener(final BaseItemDto item) {
         return new OnClickListener() {
             @Override
             public void onClick() {
-                JellywingMediaLibraryService.playTrack(itemId);
+                JellywingMediaLibraryService.playTrack(item.getId(), item);
             }
         };
     }
@@ -245,7 +245,7 @@ public class CatalogScreen extends Screen {
             final String id, final String name) {
         BaseItemType type = item.getBaseItemType();
         if (type == BaseItemType.Audio) {
-            return playListener(id);
+            return playListener(item);
         }
         if (type == BaseItemType.MusicAlbum) {
             return new OnClickListener() {

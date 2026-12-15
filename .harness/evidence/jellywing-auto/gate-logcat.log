@@ -1,0 +1,26 @@
+--------- beginning of main
+12-15 06:02:29.094  7760  7812 I JellywingGate: gate harness start — Android 16 (sdk_gphone64_x86_64)
+12-15 06:02:29.094  7760  7812 I JellywingGate: stub mode ON; stream URI override = http://10.0.2.2:8000/tone.mp3 (localhost fixture, no real server)
+12-15 06:02:29.500  7760  7812 I JellywingGate: STEP 1  media session: service started, session created, MediaController connected (session=true, player=true)
+12-15 06:02:29.502  7760  7812 I JellywingGate: STEP 2  browse ALBUMS (7): First Light [album-0], Second Wave [album-1], Third Room [album-2], Fourth Echo [album-3], Fifth Hour [album-4], Sixth Sense [album-5], Seventh Sun [album-6]
+12-15 06:02:29.502  7760  7812 I JellywingGate:         browse album 'First Light' tracks (5): Track One [song-0], Track Two [song-1], Track Three [song-2], Track Four [song-3], Track Five [song-4]
+12-15 06:02:29.502  7760  7812 I JellywingGate:         browse PLAYLISTS: Road Trip [playlist-roadtrip], Chill Evening [playlist-chill]
+12-15 06:02:29.503  7760  7812 I JellywingGate:         browse FAVORITES: Track One [song-0], Open Road [song-5], Ember [song-10]
+12-15 06:02:44.505  7760  7822 I JellywingGate: STEP 2b service-tree browse: connection null — skipped (data-path browse above still ran)
+12-15 06:02:44.506  7760  7812 I JellywingGate: STEP 3  search 'track' (5 hits): Track One [song-0], Track Two [song-1], Track Three [song-2], Track Four [song-3], Track Five [song-4]
+12-15 06:02:44.506  7760  7812 I JellywingGate: STEP 4  play: playTrack(song-0 'Track One')
+12-15 06:02:44.548  7760  7812 I JellywingGate:         player state -> BUFFERING
+12-15 06:02:45.308  7760  7812 I JellywingGate:         player state -> READY
+12-15 06:02:45.323  7760  7812 I JellywingGate:         state=READY, isPlaying=true, duration=12042ms
+12-15 06:02:45.323  7760  7812 I JellywingGate:         session metadata: title=Track One, artist=Artist artist-0
+12-15 06:02:45.366  7760  7812 I JellywingGate: STEP 5  transport pause(): isPlaying=false, state=READY
+12-15 06:02:45.388  7760  7812 I JellywingGate:         transport play(): isPlaying=true
+12-15 06:02:45.415  7760  7812 I JellywingGate:         transport seekTo(3000ms): position 214ms -> 3000ms
+12-15 06:02:45.438  7760  7812 I JellywingGate:         queue scaffolded with 2 tracks (scaffolding); at item 0
+12-15 06:02:45.490  7760  7812 I JellywingGate:         transport skip (seekToNextMediaItem): now at item 1 'Open Road', isPlaying=false
+12-15 06:02:45.513  7760  7812 I JellywingGate:         player state -> BUFFERING
+12-15 06:02:46.031  7760  7812 I JellywingGate:         player state -> READY
+12-15 06:02:46.040  7760  7812 I JellywingGate:         playTrack(song-1 'Track Two'): isPlaying=true, title=Track Two
+12-15 06:02:46.042  7760  7812 I JellywingGate: GATE FLOW COMPLETE — browse OK, search OK, play OK, transport (play/pause/seek/skip) OK; session held paused for notification capture
+12-15 06:02:46.042  7760  7812 I JellywingGate: (controller kept connected; session stays alive for notification capture)
+12-15 06:02:46.044  7760  7812 I JellywingGate: gate log written to /storage/emulated/0/Android/data/club.thatpetbff.gramophone.debug/files/jellywing-gate.log

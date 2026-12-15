@@ -55,6 +55,12 @@ dependencies {
     // request in live mode (ExoPlayer bypasses Volley's auth). Already resolved
     // transitively via media3-exoplayer; pinned explicitly for the compile classpath.
     implementation 'androidx.media3:media3-datasource:1.10.1'
+    // On-device gate harness (src/debug): the media-browser client
+    // (android.support.v4.media.MediaBrowserCompat compat classes shipped by
+    // this artifact) lets the gate browse JellywingMediaLibraryService's tree
+    // through a real client. media3-session only pulls androidx.media at
+    // runtime scope, so it is declared here for the compile classpath.
+    implementation 'androidx.media:media:1.7.1'
     implementation 'com.github.jellyfin.jellyfin-apiclient-java:android:0.7.3'
     // MANDATORY pin (V5): apiclient's transitive volley 1.1.1 is jcenter-only;
     // resolution fails without this explicit pin (:app does the same).

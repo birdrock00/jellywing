@@ -127,7 +127,7 @@ public class AlbumDetailScreen extends Screen {
                         @Override
                         public void onClick() {
                             // S3 playback entry point: tapping a track row plays it.
-                            JellywingMediaLibraryService.playTrack(track.getId());
+                            JellywingMediaLibraryService.playTrack(track.getId(), track);
                         }
                     })
                     .addAction(new Action.Builder()

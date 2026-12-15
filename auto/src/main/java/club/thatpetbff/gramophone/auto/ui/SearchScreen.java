@@ -213,7 +213,7 @@ public class SearchScreen extends Screen {
             return new OnClickListener() {
                 @Override
                 public void onClick() {
-                    JellywingMediaLibraryService.playTrack(id);
+                    JellywingMediaLibraryService.playTrack(id, item);
                 }
             };
         }

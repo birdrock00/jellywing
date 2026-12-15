@@ -1,0 +1,22 @@
+# CarAppService registration evidence — SHIPPED BUILD (post-CatalogScreen-fix)
+# captured: 2026-12-15T12:01:16Z on panera
+
+## installed build freshness
+    codePath=/data/app/~~2igMr1_kcurz9hodPmbq4Q==/club.thatpetbff.gramophone.debug-ygGgbQWe6419InMupIqy7A==
+    versionName=1.3.14
+    lastUpdateTime=2026-12-15 04:00:57
+      firstInstallTime=2026-12-15 04:00:57
+      firstInstallTime=2026-12-15 04:00:57
+
+## cmd package query-services --components -a androidx.car.app.CarAppService
+club.thatpetbff.gramophone.debug/club.thatpetbff.gramophone.auto.JellywingCarAppService
+
+## dumpsys package (services section)
+        d2611f club.thatpetbff.gramophone.debug/club.thatpetbff.gramophone.auto.JellywingCarAppService filter 24fc6c
+          Action: "androidx.car.app.CarAppService"
+          Category: "androidx.car.app.category.MEDIA"
+      androidx.media3.session.MediaLibraryService:
+        c309235 club.thatpetbff.gramophone.debug/club.thatpetbff.gramophone.auto.JellywingMediaLibraryService filter 73896ca
+          Action: "androidx.media3.session.MediaLibraryService"
+
+Domain verification status:

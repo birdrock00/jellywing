@@ -1,0 +1,24 @@
+[06:02:29.092] gate harness start — Android 16 (sdk_gphone64_x86_64)
+[06:02:29.094] stub mode ON; stream URI override = http://10.0.2.2:8000/tone.mp3 (localhost fixture, no real server)
+[06:02:29.499] STEP 1  media session: service started, session created, MediaController connected (session=true, player=true)
+[06:02:29.501] STEP 2  browse ALBUMS (7): First Light [album-0], Second Wave [album-1], Third Room [album-2], Fourth Echo [album-3], Fifth Hour [album-4], Sixth Sense [album-5], Seventh Sun [album-6]
+[06:02:29.502]         browse album 'First Light' tracks (5): Track One [song-0], Track Two [song-1], Track Three [song-2], Track Four [song-3], Track Five [song-4]
+[06:02:29.502]         browse PLAYLISTS: Road Trip [playlist-roadtrip], Chill Evening [playlist-chill]
+[06:02:29.503]         browse FAVORITES: Track One [song-0], Open Road [song-5], Ember [song-10]
+[06:02:44.505] STEP 2b service-tree browse: connection null — skipped (data-path browse above still ran)
+[06:02:44.506] STEP 3  search 'track' (5 hits): Track One [song-0], Track Two [song-1], Track Three [song-2], Track Four [song-3], Track Five [song-4]
+[06:02:44.506] STEP 4  play: playTrack(song-0 'Track One')
+[06:02:44.548]         player state -> BUFFERING
+[06:02:45.308]         player state -> READY
+[06:02:45.323]         state=READY, isPlaying=true, duration=12042ms
+[06:02:45.323]         session metadata: title=Track One, artist=Artist artist-0
+[06:02:45.365] STEP 5  transport pause(): isPlaying=false, state=READY
+[06:02:45.388]         transport play(): isPlaying=true
+[06:02:45.415]         transport seekTo(3000ms): position 214ms -> 3000ms
+[06:02:45.438]         queue scaffolded with 2 tracks (scaffolding); at item 0
+[06:02:45.490]         transport skip (seekToNextMediaItem): now at item 1 'Open Road', isPlaying=false
+[06:02:45.513]         player state -> BUFFERING
+[06:02:46.030]         player state -> READY
+[06:02:46.040]         playTrack(song-1 'Track Two'): isPlaying=true, title=Track Two
+[06:02:46.042] GATE FLOW COMPLETE — browse OK, search OK, play OK, transport (play/pause/seek/skip) OK; session held paused for notification capture
+[06:02:46.042] (controller kept connected; session stays alive for notification capture)

@@ -42,10 +42,23 @@
 
         <!-- media3 library service for playback + smart experiences (ADJ-5).
              Action verified as MediaLibraryService.SERVICE_INTERFACE in
-             media3-session-1.10.1.aar. -->
+             media3-session-1.10.1.aar.
+
+             foregroundServiceType="mediaPlayback" is REQUIRED: media3's
+             MediaNotificationManager calls startForeground()/updateNotification()
+             with FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK (0x2), and Android 14+
+             throws IllegalArgumentException "foregroundServiceType 0x2 is not a
+             subset of foregroundServiceType attribute 0x0 in service element of
+             manifest file" when the service element omits it — which silently
+             suppresses the media notification (observed on the emulator gate,
+             2026-12-15; the session stayed active but no notification rendered).
+             The FOREGROUND_SERVICE and FOREGROUND_SERVICE_MEDIA_PLAYBACK
+             permissions are declared in :app's merged manifest; the attribute is
+             inert below API 29. -->
         <service
             android:name=".JellywingMediaLibraryService"
-            android:exported="true">
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaLibraryService"/>
             </intent-filter>
