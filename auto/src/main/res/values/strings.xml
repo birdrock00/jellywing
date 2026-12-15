@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jellywing Auto — design spec §3.9 copy table. No user-facing string may
+     exist outside this table. -->
+<resources>
+    <string name="jw_app_name">Jellywing</string>
+    <string name="jw_root_header">Jellywing</string>
+    <string name="jw_jump_back_in">Jump back in</string>
+    <string name="jw_tile_albums">Albums</string>
+    <string name="jw_tile_artists">Artists</string>
+    <string name="jw_tile_genres">Genres</string>
+    <string name="jw_tile_playlists">Playlists</string>
+    <string name="jw_tile_songs">Songs</string>
+    <string name="jw_tile_favorites">Favorites</string>
+    <string name="jw_action_libraries">Libraries</string>
+    <string name="jw_action_try_again">Try again</string>
+    <string name="jw_action_play">Play</string>
+    <!-- Design spec §5 created NowPlayingScreen but the §3.9 table omitted the res
+         name for its entry action; added here (same precedent as jw_search_hint). -->
+    <string name="jw_action_now_playing">Now playing</string>
+    <string name="jw_action_add_to_playlist">Add to playlist</string>
+    <string name="jw_action_sort_az">Sort: A–Z</string>
+    <string name="jw_action_sort_newest">Sort: Newest</string>
+    <string name="jw_subtitle_resume">Resume</string>
+    <string name="jw_subtitle_artist_kind">Artist</string>
+    <string name="jw_subtitle_album_kind">Album</string>
+    <string name="jw_subtitle_song_kind">Song</string>
+    <string name="jw_subtitle_songs_count">%1$s songs</string>
+    <string name="jw_subtitle_albums_count">%1$s albums</string>
+    <string name="jw_subtitle_item_count">%1$s items</string>
+    <string name="jw_loading_library">Loading your library…</string>
+    <string name="jw_loading_search">Searching…</string>
+    <string name="jw_error_generic_title">Something went wrong</string>
+    <string name="jw_error_generic_body">We couldn\'t load this. Check your connection and try again.</string>
+    <string name="jw_error_auth_title">Session expired</string>
+    <string name="jw_error_auth_body">Open Jellywing on your phone to sign in again.</string>
+    <string name="jw_albums_empty">No albums yet.</string>
+    <string name="jw_artists_empty">No artists yet.</string>
+    <string name="jw_genres_empty">No genres found.</string>
+    <string name="jw_playlists_empty">No playlists yet.</string>
+    <string name="jw_songs_empty">No songs yet.</string>
+    <string name="jw_favorites_empty">Nothing marked as a favorite yet. Tap the heart in the phone app to see it here.</string>
+    <string name="jw_search_empty">Nothing found. Try a different word.</string>
+    <!-- Design spec §3.8 mandates this searchHint copy; the §3.9 table omitted its res name. -->
+    <string name="jw_search_hint">Songs, albums, artists</string>
+    <string name="jw_libraries_empty">No libraries on this server.</string>
+    <string name="jw_album_empty">This album has no tracks.</string>
+    <string name="jw_artist_empty">No albums for this artist.</string>
+    <string name="jw_playlist_empty">This playlist is empty.</string>
+    <string name="jw_picker_empty">No playlists yet. Create one in the phone app.</string>
+</resources>

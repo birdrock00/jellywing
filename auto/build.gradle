@@ -1,0 +1,63 @@
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'club.thatpetbff.gramophone.auto'
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 23
+        targetSdk = 36
+
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles file('proguard-rules.pro')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests {
+            // Robolectric-backed tests (CarAppBrowseSearchTest) need real resource
+            // loading; the plain-JVM seams keep returnDefaultValues semantics.
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+
+    // Gate Part 2: app-testing drives the real :auto screens on a real Android
+    // framework runtime. Its POM declares org.robolectric:robolectric, so this is
+    // a JVM (Robolectric) library, NOT an instrumented one: TestCarContext needs a
+    // real framework CarContext, which plain returnDefaultValues stubs cannot
+    // provide. Declaring it androidTestImplementation instead dragged Robolectric's
+    // ~173MB runtime into the on-device test APK, which the 800M AAOS data
+    // partition could not install. androidx.test:core supplies ApplicationProvider.
+    testImplementation 'androidx.car.app:app-testing:1.7.0'
+    testImplementation 'androidx.test:core:1.6.1'
+    // app-testing pulls Robolectric at runtime only; pin it for the compile classpath.
+    testImplementation 'org.robolectric:robolectric:4.14'
+
+    implementation 'androidx.car.app:app:1.7.0'
+    implementation 'androidx.media3:media3-session:1.10.1'
+    implementation 'androidx.media3:media3-exoplayer:1.10.1'
+    // DefaultHttpDataSource carries the Jellyfin auth headers on the stream
+    // request in live mode (ExoPlayer bypasses Volley's auth). Already resolved
+    // transitively via media3-exoplayer; pinned explicitly for the compile classpath.
+    implementation 'androidx.media3:media3-datasource:1.10.1'
+    implementation 'com.github.jellyfin.jellyfin-apiclient-java:android:0.7.3'
+    // MANDATORY pin (V5): apiclient's transitive volley 1.1.1 is jcenter-only;
+    // resolution fails without this explicit pin (:app does the same).
+    implementation 'com.android.volley:volley:1.2.1'
+    implementation 'com.github.bumptech.glide:glide:5.0.5'
+}

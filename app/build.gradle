@@ -72,6 +72,8 @@ android {
 }
 
 dependencies {
+    implementation project(':auto')
+
     testImplementation 'junit:junit:4.13.2'
 
     androidTestImplementation 'androidx.test:core:1.7.0'

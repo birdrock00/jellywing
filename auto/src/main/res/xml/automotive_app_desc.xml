@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jellywing Auto — part of Jellywing.
+     SPDX-License-Identifier: GPL-3.0-or-later
+     See LICENSE in the repository root. -->
+<automotiveApp>
+    <uses name="media"/>
+    <uses name="template"/>
+</automotiveApp>
