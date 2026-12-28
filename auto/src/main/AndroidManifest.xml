@@ -18,10 +18,13 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc"/>
 
-        <!-- MediaPlaybackTemplate needs Car App API 8+ (V2#3). -->
+        <!-- Car App API 9 (operator decision 2026-12-29, jellywing-auto-
+             bottombar addendum): MediaPlaybackTemplate needs 8+ (V2#3), and
+             the tab-bar repeat end action (TabTemplate.setEndAction) needs 9.
+             Trade-off accepted by the operator: Car API 8 hosts are excluded. -->
         <meta-data
             android:name="androidx.car.app.minCarApiLevel"
-            android:value="8"/>
+            android:value="9"/>
 
         <!-- CarAppService: action verified as CarAppService.SERVICE_INTERFACE in
              app-1.7.0.aar; the MEDIA category string is from the templated-media

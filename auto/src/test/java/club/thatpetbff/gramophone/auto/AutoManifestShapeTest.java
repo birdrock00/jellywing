@@ -54,8 +54,9 @@ public class AutoManifestShapeTest {
     @Test
     public void declaresMinCarApiLevelAndAppDesc() throws IOException {
         String manifest = read("src/main/AndroidManifest.xml");
-        assertTrue("minCarApiLevel meta-data required (V2#3)",
-                manifest.contains("androidx.car.app.minCarApiLevel") && manifest.contains("android:value=\"8\""));
+        assertTrue("minCarApiLevel meta-data required (V2#3; Car API 9 since the "
+                        + "jellywing-auto-bottombar addendum — tab-bar end action)",
+                manifest.contains("androidx.car.app.minCarApiLevel") && manifest.contains("android:value=\"9\""));
         assertTrue("gms car application meta-data required (V2#5)",
                 manifest.contains("com.google.android.gms.car.application")
                         && manifest.contains("@xml/automotive_app_desc"));

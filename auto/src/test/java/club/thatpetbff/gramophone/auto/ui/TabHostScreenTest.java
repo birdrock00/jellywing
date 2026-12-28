@@ -124,6 +124,16 @@ public class TabHostScreenTest {
         // constant IS the type assertion.
         assertSame("Tab header action must be the prebuilt Action.APP_ICON",
                 Action.APP_ICON, tabTemplate.getHeaderAction());
+        // Car API 9 addendum: the tab bar carries the repeat toggle as its end
+        // action. ACTIONS_CONSTRAINTS_TAB_ACTIONS fix the shape: TYPE_CUSTOM
+        // (Action.Builder's default), icon REQUIRED, custom titles FORBIDDEN.
+        Action endAction = tabTemplate.getEndAction();
+        assertNotNull("Tab bar must carry the repeat end action", endAction);
+        assertNotNull("End action must carry an icon", endAction.getIcon());
+        assertTrue("End action must NOT carry a title (tab-actions constraint)",
+                endAction.getTitle() == null);
+        assertEquals("End action must be TYPE_CUSTOM (tab-actions constraint)",
+                Action.TYPE_CUSTOM, endAction.getType());
     }
 
     /** B1: the library grid carries the persistent controls + recents + six frozen tiles. */
@@ -137,11 +147,12 @@ public class TabHostScreenTest {
         GridTemplate grid = (GridTemplate) content;
         assertNotNull("Library grid must carry an item list", grid.getSingleList());
         List<Item> items = grid.getSingleList().getItems();
-        // 3 control tiles + 3 stub recents + 6 category tiles = 12 (stub API).
+        // 2 control tiles + 3 stub recents + 6 category tiles = 11 (stub API).
         assertTrue("Library grid must carry controls + recents + six tiles (>= 9), got "
                 + items.size(), items.size() >= 9);
-        assertEquals("First Library grid item must be the repeat control",
-                repeatLabel(), ((GridItem) items.get(0)).getTitle().toString());
+        assertEquals("First Library grid item must be the re-homed Now-playing tile",
+                carContext.getString(R.string.jw_action_now_playing),
+                ((GridItem) items.get(0)).getTitle().toString());
         List<String> titles = new ArrayList<String>();
         for (Item item : items) {
             titles.add(((GridItem) item).getTitle().toString());
@@ -162,48 +173,18 @@ public class TabHostScreenTest {
                 RootScreen.TILE_KINDS.length, expected);
     }
 
-    /** B1/B5: the search tab's first row is the repeat control. */
+    /** B1/B2: the search tab carries the landing row (repeat lives in the tab bar's end action). */
     @Test
-    public void searchTabContentCarriesRepeatRow() {
+    public void searchTabContentIsLandingRowOnly() {
         TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
         Template content = tabHost.contentFor(TabHostScreen.CONTENT_SEARCH);
         assertTrue("Search tab content must be a ListTemplate, got "
                 + content.getClass().getName(), content instanceof ListTemplate);
         List<Item> rows = ((ListTemplate) content).getSingleList().getItems();
-        assertEquals("Search tab = repeat row + landing row", 2, rows.size());
-        assertEquals("First Search row must be the repeat control",
-                repeatLabel(), ((Row) rows.get(0)).getTitle().toString());
-        assertEquals("Second Search row must be the landing row",
+        assertEquals("Search tab = landing row only (repeat moved to the tab bar)", 1, rows.size());
+        assertEquals("Search row must be the landing row",
                 carContext.getString(R.string.jw_search_landing),
-                ((Row) rows.get(1)).getTitle().toString());
-    }
-
-    /** B1/B5: the favorites tab's first row is the repeat control. */
-    @Test
-    public void favoritesTabContentCarriesRepeatRow() {
-        TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
-        Template content = tabHost.contentFor(TabHostScreen.CONTENT_FAVORITES);
-        assertTrue("Favorites tab content must be a ListTemplate, got "
-                + content.getClass().getName(), content instanceof ListTemplate);
-        List<Item> rows = ((ListTemplate) content).getSingleList().getItems();
-        assertTrue("Favorites tab must carry the repeat row plus data rows, got "
-                + rows.size(), rows.size() >= 2);
-        assertEquals("First Favorites row must be the repeat control",
-                repeatLabel(), ((Row) rows.get(0)).getTitle().toString());
-    }
-
-    /** B1/B5: the playlists tab's first row is the repeat control. */
-    @Test
-    public void playlistsTabContentCarriesRepeatRow() {
-        TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
-        Template content = tabHost.contentFor(TabHostScreen.CONTENT_PLAYLISTS);
-        assertTrue("Playlists tab content must be a ListTemplate, got "
-                + content.getClass().getName(), content instanceof ListTemplate);
-        List<Item> rows = ((ListTemplate) content).getSingleList().getItems();
-        assertTrue("Playlists tab must carry the repeat row plus data rows, got "
-                + rows.size(), rows.size() >= 2);
-        assertEquals("First Playlists row must be the repeat control",
-                repeatLabel(), ((Row) rows.get(0)).getTitle().toString());
+                ((Row) rows.get(0)).getTitle().toString());
     }
 
     /** B2: the search landing row pushes the reused SearchScreen onto the stack. */
@@ -213,7 +194,7 @@ public class TabHostScreenTest {
         List<Item> rows = ((ListTemplate) tabHost.contentFor(TabHostScreen.CONTENT_SEARCH))
                 .getSingleList().getItems();
         int before = nav.stackSize();
-        click(rows.get(1));
+        click(rows.get(0));
         assertEquals("Search landing row must push SearchScreen", before + 1, nav.stackSize());
         Screen top = screenManager.getTop();
         assertNotNull("Pushed screen must become the stack top", top);
@@ -228,7 +209,7 @@ public class TabHostScreenTest {
         TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
         List<Item> rows = ((ListTemplate) tabHost.contentFor(TabHostScreen.CONTENT_FAVORITES))
                 .getSingleList().getItems();
-        // Repeat row + at least one stub favorite (InMemoryJellyfinApi seeds 3).
+        // 3 stub favorites (InMemoryJellyfinApi seeds 3); repeat lives in the tab bar.
         assertTrue("Favorites tab must list at least one stub favorite, got "
                 + rows.size(), rows.size() >= 2);
         final List<String> expectedNames = new ArrayList<String>();
@@ -248,7 +229,7 @@ public class TabHostScreenTest {
                     }
                 });
         assertFalse("The stub API must seed favorites for this gate", expectedNames.isEmpty());
-        Row firstData = (Row) rows.get(1);
+        Row firstData = (Row) rows.get(0);
         assertTrue("First favorites data row must be a stub favorite: " + firstData.getTitle(),
                 expectedNames.contains(firstData.getTitle().toString()));
         // Tap-to-play with no live player must be a documented no-op, not a
@@ -262,9 +243,10 @@ public class TabHostScreenTest {
         TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
         List<Item> rows = ((ListTemplate) tabHost.contentFor(TabHostScreen.CONTENT_PLAYLISTS))
                 .getSingleList().getItems();
-        // Repeat row + the two seeded playlists ("Road Trip", "Chill Evening").
+        // Repeat row removed (moved to the tab bar): the two seeded playlists
+        // ("Road Trip", "Chill Evening") are the whole tab content.
         assertTrue("Playlists tab must list the stub playlists, got " + rows.size(),
-                rows.size() >= 3);
+                rows.size() >= 2);
         final List<String> expectedNames = new ArrayList<String>();
         api.page(new LibraryQuery(LibraryQuery.Kind.PLAYLISTS, null, null, 0,
                 CatalogScreen.PAGE_SIZE, LibraryQuery.Sort.NAME),
@@ -296,7 +278,7 @@ public class TabHostScreenTest {
         TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
         List<Item> rows = ((ListTemplate) tabHost.contentFor(TabHostScreen.CONTENT_PLAYLISTS))
                 .getSingleList().getItems();
-        Row playlistRow = (Row) rows.get(1); // first playlist after the repeat row
+        Row playlistRow = (Row) rows.get(0); // first playlist (repeat lives in the tab bar)
         int before = nav.stackSize();
         click(playlistRow);
         assertEquals("Playlist row must push PlaylistScreen", before + 1, nav.stackSize());
@@ -307,38 +289,43 @@ public class TabHostScreenTest {
                 top instanceof PlaylistScreen);
     }
 
-    /** B5: the repeat control's label reflects each cycle step (OFF→ALL→ONE, plan A2). */
+    /** B5: the repeat end action's icon mapping follows each cycle step (OFF→ALL→ONE, plan A2). */
     @Test
-    public void repeatRowReflectsMode() {
+    public void repeatEndActionIconReflectsMode() {
         // Belt-and-braces: @Before already reset; the plan names both hooks.
         RepeatControl.resetForTests();
         TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
         assertEquals("Repeat starts OFF (predecessor L2 baseline)",
                 C.REPEAT_MODE_OFF, RepeatControl.mode());
+        assertEquals("OFF maps to ic_repeat_off",
+                R.drawable.ic_repeat_off, TabHostScreen.repeatIconRes());
         RepeatControl.cycle(); // OFF -> ALL
         assertEquals(C.REPEAT_MODE_ALL, RepeatControl.mode());
-        assertEquals("Repeat row must reflect ALL after one cycle",
-                carContext.getString(R.string.jw_repeat_all),
-                firstRowTitle(tabHost, TabHostScreen.CONTENT_SEARCH));
+        assertEquals("ALL maps to ic_repeat_all",
+                R.drawable.ic_repeat_all, TabHostScreen.repeatIconRes());
         RepeatControl.cycle(); // ALL -> ONE
         assertEquals(C.REPEAT_MODE_ONE, RepeatControl.mode());
-        assertEquals("Repeat row must reflect ONE after two cycles",
-                carContext.getString(R.string.jw_repeat_one),
-                firstRowTitle(tabHost, TabHostScreen.CONTENT_SEARCH));
-        // Icon swap (ic_repeat_off/all/one) is asserted by code review — a
-        // CarIcon equality check is not a stable oracle (plan §5 B5 note).
+        assertEquals("ONE maps to ic_repeat_one",
+                R.drawable.ic_repeat_one, TabHostScreen.repeatIconRes());
+        // Every rebuild's tab bar carries an end action for the CURRENT mode;
+        // rendered-icon equality is not a stable oracle (plan §5 B5 note), and
+        // the host-side repaint is the listener -> invalidate() wiring reviewed
+        // in TabHostScreen.buildRepeatAction.
+        TabTemplate tabTemplate = (TabTemplate) tabHost.onGetTemplate();
+        assertNotNull("Tab bar must carry the repeat end action", tabTemplate.getEndAction());
+        assertNotNull("End action must carry an icon", tabTemplate.getEndAction().getIcon());
     }
 
     // ---- helpers ----
 
     /**
      * Delivers a click through the row's REAL public click path. car-app
-     * 1.7.0 does not expose the OnClickListener set on a Row (there is no
+     * 1.7/1.9 does not expose the OnClickListener set on a Row (there is no
      * Row.getOnClickListener); the head unit delivers clicks via
      * Row.getOnClickDelegate().sendClick(OnDoneCallback), so the gate drives
-     * the same delegate the host uses (verified against the frozen
-     * car/app/app/api/1.7.0-beta03.txt surface: Row.getOnClickDelegate()
-     * returns OnClickDelegate{isParkedOnly, sendClick(OnDoneCallback)}).
+     * the same delegate the host uses (verified against the frozen car-app API
+     * surface files: Row.getOnClickDelegate() returns
+     * OnClickDelegate{isParkedOnly, sendClick(OnDoneCallback)}).
      * OnDoneCallback has default methods, so an empty anonymous subclass is
      * a valid no-op completion callback.
      */
@@ -346,23 +333,5 @@ public class TabHostScreenTest {
         OnClickDelegate delegate = row.getOnClickDelegate();
         assertNotNull("Row must carry a click delegate", delegate);
         delegate.sendClick(new OnDoneCallback() {});
-    }
-
-    /** First row title of a list-tab content (the repeat control's slot). */
-    private String firstRowTitle(TabHostScreen tabHost, String contentId) {
-        List<Item> rows = ((ListTemplate) tabHost.contentFor(contentId)).getSingleList().getItems();
-        return ((Row) rows.get(0)).getTitle().toString();
-    }
-
-    /** The repeat label for the current static mode (same mapping as TabHostScreen). */
-    private String repeatLabel() {
-        int mode = RepeatControl.mode();
-        if (mode == C.REPEAT_MODE_ALL) {
-            return carContext.getString(R.string.jw_repeat_all);
-        }
-        if (mode == C.REPEAT_MODE_ONE) {
-            return carContext.getString(R.string.jw_repeat_one);
-        }
-        return carContext.getString(R.string.jw_repeat_off);
     }
 }

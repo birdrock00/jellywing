@@ -43,12 +43,16 @@ dependencies {
     // provide. Declaring it androidTestImplementation instead dragged Robolectric's
     // ~173MB runtime into the on-device test APK, which the 800M AAOS data
     // partition could not install. androidx.test:core supplies ApplicationProvider.
-    testImplementation 'androidx.car.app:app-testing:1.7.0'
+    testImplementation 'androidx.car.app:app-testing:1.9.0-alpha03'
     testImplementation 'androidx.test:core:1.6.1'
     // app-testing pulls Robolectric at runtime only; pin it for the compile classpath.
     testImplementation 'org.robolectric:robolectric:4.14'
 
-    implementation 'androidx.car.app:app:1.7.0'
+    // Car API 9 (operator decision 2026-12-29): the tab-bar end action
+    // (TabTemplate.setEndAction) that hosts the persistent repeat icon is
+    // @RequiresCarApi(9); 1.9.0-alpha03 is the latest published car-app and
+    // the first line shipping it (1.8.0-beta01's frozen surface lacks it).
+    implementation 'androidx.car.app:app:1.9.0-alpha03'
     implementation 'androidx.media3:media3-session:1.10.1'
     implementation 'androidx.media3:media3-exoplayer:1.10.1'
     // DefaultHttpDataSource carries the Jellyfin auth headers on the stream

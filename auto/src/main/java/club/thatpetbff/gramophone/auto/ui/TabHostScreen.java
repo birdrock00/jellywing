@@ -43,17 +43,18 @@ import club.thatpetbff.gramophone.auto.playback.RepeatControl;
  * state ({@link #onTabSelected} updates {@link #activeTab} and invalidates),
  * never stack navigation (plan fact 7, official showcase pattern).
  *
- * <p>Layout forced by verified platform facts: the host owns the literal
- * bottom bar (plan fact 2 forbids {@code TabTemplate.setEndAction} — Car API
- * 9, minCarApiLevel=8); tabs are capped at 4 with STATIC icons (fact 4), so
- * the state-changing repeat control cannot live in the tab bar; tab content
- * templates may carry NO title, NO header action and NO action strip (fact 6)
- * and {@code SearchTemplate} is not valid tab content (hence the search tab
- * is a landing row pushing the reused {@link SearchScreen}). The repeat
- * toggle therefore rides as the FIRST item of every tab's content at a fixed
- * position: a tile on the library grid, a row on the three list tabs. Its
- * label/icon reflect {@link RepeatControl#mode()} and a tap calls
- * {@link RepeatControl#cycle()} → listener → {@link #invalidate()}.
+ * <p>Layout forced by verified platform facts (car-app 1.9.0-alpha03, Car API
+ * 9 — operator decision 2026-12-29): the host owns the literal bottom bar, but
+ * the TAB BAR itself is app-shaped, and Car API 9 adds
+ * {@code TabTemplate.setEndAction} — a single icon button riding the tab strip
+ * on every screen. That end action is the repeat toggle: ACTIONS_CONSTRAINTS_
+ * TAB_ACTIONS require TYPE_CUSTOM (Action.Builder's default), an icon, and NO
+ * title, so the mode-specific icon (ic_repeat_off/all/one) IS the state
+ * indicator and a tap cycles {@link RepeatControl}. The four tabs (static
+ * icons + titles, refresh contract) are Library/Search/Favorites/Playlists;
+ * tab content templates may carry NO title, NO header action and NO action
+ * strip, and {@code SearchTemplate} is not valid tab content (hence the search
+ * tab is a landing row pushing the reused {@link SearchScreen}).
  *
  * <p>Refresh contract (plan fact 4): every {@link #onGetTemplate()} rebuild
  * re-adds the same four tabs; the immutable {@link Tab} instances are built
@@ -149,6 +150,10 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
         // TYPE_APP_ICON action constructible in 1.7.0).
         return new TabTemplate.Builder(this)
                 .setHeaderAction(Action.APP_ICON)
+                // Car API 9: the repeat toggle rides the tab bar as its end
+                // action — an icon-only TYPE_CUSTOM button (no title allowed;
+                // ACTIONS_CONSTRAINTS_TAB_ACTIONS), present on every tab.
+                .setEndAction(buildRepeatAction())
                 .addTab(tabs[0])
                 .addTab(tabs[1])
                 .addTab(tabs[2])
@@ -227,8 +232,6 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
             });
         }
         ItemList.Builder list = new ItemList.Builder();
-        // Repeat first, fixed position, on every tab (plan §1).
-        list.addItem(buildRepeatTile(context));
         // Re-homed RootScreen header actions; click wiring identical to
         // RootScreen.buildHeader (Now playing / Libraries end actions).
         list.addItem(buildTile(context, context.getString(R.string.jw_action_now_playing),
@@ -337,7 +340,6 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
     private Template searchContent() {
         final CarContext context = getCarContext();
         ItemList.Builder list = new ItemList.Builder();
-        list.addItem(buildRepeatRow(context));
         list.addItem(new Row.Builder()
                 .setTitle(context.getString(R.string.jw_search_landing))
                 .setOnClickListener(new OnClickListener() {
@@ -376,7 +378,6 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
                     context.getString(R.string.jw_favorites_empty));
         }
         ItemList.Builder list = new ItemList.Builder();
-        list.addItem(buildRepeatRow(context));
         for (final BaseItemDto item : favoritesPage.items) {
             // Tap-to-play mirrors CatalogScreen's play listener (S3 static
             // playback entry point); R4 duplication accepted, never a crash —
@@ -419,7 +420,6 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
                     context.getString(R.string.jw_playlists_empty));
         }
         ItemList.Builder list = new ItemList.Builder();
-        list.addItem(buildRepeatRow(context));
         for (final BaseItemDto item : playlistsPage.items) {
             // Row click pushes PlaylistScreen exactly like CatalogScreen's
             // PLAYLISTS branch (R4 duplication accepted; B4 reuse, not new data).
@@ -508,30 +508,20 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
                 .build());
     }
 
-    // ---- repeat control (plan §1 / §4 contract; icons are seam A's files) ----
+    // ---- repeat control (tab-bar end action; Car API 9) ----
 
-    /** Repeat tile: first item of the library grid, fixed position. */
-    private GridItem buildRepeatTile(Context context) {
-        return new GridItem.Builder()
-                .setTitle(repeatLabel(context))
-                .setImage(ArtLoader.categoryIcon(context, repeatIconRes()))
-                .setOnClickListener(new OnClickListener() {
-                    @Override
-                    public void onClick() {
-                        // cycle() notifies the constructor-registered listener,
-                        // which invalidates this screen so label/icon reflect
-                        // the new mode (plan B5).
-                        RepeatControl.cycle();
-                    }
-                })
-                .build();
-    }
-
-    /** Repeat row: first item of the three list tabs, fixed position. */
-    private Row buildRepeatRow(Context context) {
-        return new Row.Builder()
-                .setTitle(repeatLabel(context))
-                .setImage(ArtLoader.categoryIcon(context, repeatIconRes()))
+    /**
+     * The repeat toggle as the tab bar's end action. Car API 9's
+     * ACTIONS_CONSTRAINTS_TAB_ACTIONS fix the shape: at most one action, type
+     * TYPE_CUSTOM (Action.Builder's default — Action.Builder has no setType),
+     * an icon REQUIRED, custom titles FORBIDDEN (max 0), click listener
+     * allowed. The mode-specific icon is therefore the state indicator, and
+     * cycle() → constructor-registered listener → invalidate() repaints the
+     * bar with the new icon.
+     */
+    private Action buildRepeatAction() {
+        return new Action.Builder()
+                .setIcon(ArtLoader.categoryIcon(getCarContext(), repeatIconRes()))
                 .setOnClickListener(new OnClickListener() {
                     @Override
                     public void onClick() {
@@ -541,19 +531,8 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
                 .build();
     }
 
-    private static CharSequence repeatLabel(Context context) {
-        int mode = RepeatControl.mode();
-        if (mode == C.REPEAT_MODE_ALL) {
-            return context.getString(R.string.jw_repeat_all);
-        }
-        if (mode == C.REPEAT_MODE_ONE) {
-            return context.getString(R.string.jw_repeat_one);
-        }
-        return context.getString(R.string.jw_repeat_off);
-    }
-
-    /** Mode-specific icon res; ic_repeat_* vectors ship with seam A (plan §3). */
-    private static int repeatIconRes() {
+    /** Mode-specific icon res; ic_repeat_* vectors ship with the repeat seam. */
+    static int repeatIconRes() {
         int mode = RepeatControl.mode();
         if (mode == C.REPEAT_MODE_ALL) {
             return R.drawable.ic_repeat_all;

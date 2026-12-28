@@ -47,18 +47,17 @@
     <string name="jw_artist_empty">No albums for this artist.</string>
     <string name="jw_playlist_empty">This playlist is empty.</string>
     <string name="jw_picker_empty">No playlists yet. Create one in the phone app.</string>
-    <!-- jellywing-auto-bottombar (plan §1): persistent tab strip labels, the
-         fixed-position repeat control labels, and the search-tab landing row.
-         Append-only; no existing string edited or removed. The Now-playing and
-         Libraries control tiles reuse jw_action_now_playing / jw_action_libraries
-         verbatim (same labels, one source of truth per §3.9 table rule). -->
+    <!-- jellywing-auto-bottombar (plan §1): persistent tab strip labels and
+         the search-tab landing row. Append-only; no existing string edited or
+         removed. The Now-playing and Libraries control tiles reuse
+         jw_action_now_playing / jw_action_libraries verbatim (same labels, one
+         source of truth per §3.9 table rule). The repeat control carries no
+         string since the Car API 9 addendum: the tab-bar end action is
+         icon-only (ACTIONS_CONSTRAINTS_TAB_ACTIONS forbids custom titles). -->
     <string name="jw_tab_library">Library</string>
     <string name="jw_tab_search">Search</string>
     <string name="jw_tab_favorites">Favorites</string>
     <string name="jw_tab_playlists">Playlists</string>
-    <string name="jw_repeat_off">Repeat: Off</string>
-    <string name="jw_repeat_all">Repeat: All</string>
-    <string name="jw_repeat_one">Repeat: One</string>
     <string name="jw_search_landing">Search songs…</string>
     <string name="jw_load_more">Load more…</string>
 </resources>

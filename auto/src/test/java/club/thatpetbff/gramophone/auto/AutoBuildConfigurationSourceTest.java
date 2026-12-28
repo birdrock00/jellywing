@@ -49,7 +49,10 @@ public class AutoBuildConfigurationSourceTest {
     @Test
     public void autoDependenciesMatchAdj6() throws IOException {
         String build = read("auto/build.gradle");
-        assertTrue("car.app:app:1.7.0 required", build.contains("androidx.car.app:app:1.7.0"));
+        // Car API 9 (operator decision 2026-12-29): app 1.9.0-alpha03 is the
+        // first published car-app shipping TabTemplate.setEndAction (the tab-bar
+        // repeat icon); verified against car/app/app/api/current.txt.
+        assertTrue("car.app:app:1.9.0-alpha03 required", build.contains("androidx.car.app:app:1.9.0-alpha03"));
         assertTrue("media3-session:1.10.1 required", build.contains("androidx.media3:media3-session:1.10.1"));
         assertTrue("media3-exoplayer:1.10.1 required", build.contains("androidx.media3:media3-exoplayer:1.10.1"));
         assertTrue("jellyfin-apiclient android:0.7.3 required",
