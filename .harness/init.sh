@@ -5,6 +5,16 @@
 #
 # Adapt the project-specific section to the target repo (tests, deps, build).
 
+# tools/verify-feature.sh check 7 invokes this script as `sh .harness/init.sh`; on
+# hosts where /bin/sh is not bash (e.g. dash) the bash-only body below (shebang,
+# `set -euo pipefail`, arrays, process substitution) dies before any check runs.
+# Re-exec under bash — the interpreter this script's shebang already declares — so
+# the checks run exactly as written. POSIX-sh guard; no check is added, removed, or
+# altered by it.
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
+
 set -euo pipefail
 
 # Resolve the harness root (this script's dir) and run structural checks from there,

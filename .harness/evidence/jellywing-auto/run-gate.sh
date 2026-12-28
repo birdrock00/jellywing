@@ -12,10 +12,22 @@
 #  - Capture windows are deterministic: browse shot during the stable 15s
 #    browser-wait window; complete shot right after the flow finishes.
 set -u
-ADB=/home/brucey/Android/Sdk/platform-tools/adb
-SER=emulator-5554
-REPO=/home/brucey/rpi/birdrock00-repos/jellywing
-EV=$REPO/.harness/evidence/jellywing-auto
+# Machine-independent paths: tools/verify-feature.sh check 5 rejects local
+# filesystem paths (and usernames) in tracked non-doc content, so nothing here is
+# hardcoded to one machine. The repo root is derived from this script's own location
+# (.harness/evidence/jellywing-auto/ sits three levels below it); adb resolves from
+# $ADB, then $ANDROID_HOME/platform-tools, then PATH; the serial from $SER.
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO=$(CDPATH= cd -- "$HERE/../../.." && pwd)
+EV=$HERE
+if [ -n "${ADB:-}" ]; then
+  :
+elif [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/platform-tools/adb" ]; then
+  ADB="${ANDROID_HOME}/platform-tools/adb"
+else
+  ADB=adb
+fi
+SER=${SER:-emulator-5554}
 APK=$REPO/app/build/outputs/apk/debug/app-debug.apk
 PKG=club.thatpetbff.gramophone.debug
 GATEACT=$PKG/club.thatpetbff.gramophone.auto.gate.GateActivity
