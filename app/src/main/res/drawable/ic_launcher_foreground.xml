@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original music-note-with-wing motif for the adaptive launcher icon.
+     Art stays inside the 66dp safe zone of the 108dp viewport. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Wing, two simple feathers, sweeping up-left behind the note -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M35,52 C29,46 24,47 22.5,52 C26,53 29,55 31,58 C27.5,58.5 24,60.5 23,64.5 C27.5,65.5 31.5,63.5 34.5,60.5 Z" />
+    <!-- Note head -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M36,71 a9.5,7 0 1 0 19,0 a9.5,7 0 1 0 -19,0 Z" />
+    <!-- Stem -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M52,33 L55.2,33 L55.2,71.5 L52,71.5 Z" />
+    <!-- Flag -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M55.2,33 C64.2,35.5 69.7,42 68.7,51.5 C65.7,46 60.7,43 55.2,42 Z" />
+</vector>
