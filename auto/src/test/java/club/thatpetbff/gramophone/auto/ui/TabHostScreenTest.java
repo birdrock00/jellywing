@@ -11,7 +11,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 
-import androidx.car.app.OnClickDelegate;
 import androidx.car.app.OnDoneCallback;
 import androidx.car.app.Screen;
 import androidx.car.app.ScreenManager;
@@ -20,6 +19,7 @@ import androidx.car.app.model.GridItem;
 import androidx.car.app.model.GridTemplate;
 import androidx.car.app.model.Item;
 import androidx.car.app.model.ListTemplate;
+import androidx.car.app.model.OnClickDelegate;
 import androidx.car.app.model.Row;
 import androidx.car.app.model.Tab;
 import androidx.car.app.model.TabTemplate;
@@ -193,7 +193,7 @@ public class TabHostScreenTest {
         List<Item> rows = ((ListTemplate) tabHost.contentFor(TabHostScreen.CONTENT_SEARCH))
                 .getSingleList().getItems();
         int before = nav.stackSize();
-        click(rows.get(0));
+        click((Row) rows.get(0));
         assertEquals("Search landing row must push SearchScreen", before + 1, nav.stackSize());
         Screen top = screenManager.getTop();
         assertNotNull("Pushed screen must become the stack top", top);
