@@ -95,12 +95,15 @@ public class RepeatControlTest {
         RepeatControl.addListener(fires::incrementAndGet);
         RepeatControl.cycle();
         assertEquals(RepeatControl.MODE_ALL, RepeatControl.mode());
+        assertEquals("listener fires on the pre-reset mode change", 1, fires.get());
 
         RepeatControl.resetForTests();
         assertEquals("reset restores the default mode", RepeatControl.MODE_OFF, RepeatControl.mode());
 
         RepeatControl.cycle();
-        assertEquals("reset removed the listener", 0, fires.get());
+        // Reset cleared the listener: the post-reset cycle must NOT fire it
+        // again (a surviving listener would push the count to 2).
+        assertEquals("reset removed the listener (no second fire)", 1, fires.get());
         assertEquals(RepeatControl.MODE_ALL, RepeatControl.mode());
     }
 }
