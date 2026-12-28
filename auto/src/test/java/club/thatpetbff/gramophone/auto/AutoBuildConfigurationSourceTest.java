@@ -41,7 +41,10 @@ public class AutoBuildConfigurationSourceTest {
         assertTrue("namespace must be club.thatpetbff.gramophone.auto",
                 build.contains("club.thatpetbff.gramophone.auto"));
         assertTrue("compileSdk must be 36", build.replaceAll("\\s", "").contains("compileSdk=36"));
-        assertTrue("minSdk must be 23", build.replaceAll("\\s", "").contains("minSdk=23"));
+        // 24, not 23: androidx.car.app:app:1.9.0-alpha03 declares minSdk 24 and
+        // :auto merges into the :app APK, so both modules carry 24 (Android 7.0+).
+        assertTrue("minSdk must be 24 (car-app 1.9.0-alpha03 requirement)",
+                build.replaceAll("\\s", "").contains("minSdk=24"));
         assertTrue("Java 17 source compatibility required",
                 build.contains("JavaVersion.VERSION_17"));
     }
