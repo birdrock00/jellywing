@@ -3,7 +3,6 @@
  * See LICENSE in the repository root. */
 package club.thatpetbff.gramophone.auto.playback;
 
-import androidx.media3.common.C;
 import androidx.media3.common.Player;
 
 import java.util.List;
@@ -36,8 +35,18 @@ import club.thatpetbff.gramophone.auto.JellywingMediaLibraryService;
  */
 public final class RepeatControl {
 
-    /** The held repeat mode; one of C.REPEAT_MODE_OFF/ONE/ALL. Default OFF. */
-    private static volatile int sMode = C.REPEAT_MODE_OFF;
+    /**
+     * Repeat-mode values as accepted by {@link Player#setRepeatMode(int)}.
+     * media3-common 1.10.1 no longer exposes them as C.REPEAT_MODE_* constants
+     * (verified 2026-12-28 against the published AAR); the int contract
+     * OFF=0 / ONE=1 / ALL=2 is unchanged, so the values live here instead.
+     */
+    public static final int MODE_OFF = 0;
+    public static final int MODE_ONE = 1;
+    public static final int MODE_ALL = 2;
+
+    /** The held repeat mode; one of MODE_OFF/MODE_ONE/MODE_ALL. Default OFF. */
+    private static volatile int sMode = MODE_OFF;
 
     /** Registered listeners; copy-on-write so cycle() can iterate safely. */
     private static final List<Runnable> sListeners = new CopyOnWriteArrayList<>();
@@ -46,7 +55,7 @@ public final class RepeatControl {
         // Static holder; not constructible.
     }
 
-    /** The current repeat mode: C.REPEAT_MODE_OFF, _ONE, or _ALL. Default OFF. */
+    /** The current repeat mode: MODE_OFF, MODE_ONE, or MODE_ALL. Default OFF. */
     public static int mode() {
         return sMode;
     }
@@ -61,16 +70,16 @@ public final class RepeatControl {
     public static synchronized int cycle() {
         int next;
         switch (sMode) {
-            case C.REPEAT_MODE_ALL:
-                next = C.REPEAT_MODE_ONE;
+            case MODE_ALL:
+                next = MODE_ONE;
                 break;
-            case C.REPEAT_MODE_ONE:
-                next = C.REPEAT_MODE_OFF;
+            case MODE_ONE:
+                next = MODE_OFF;
                 break;
-            case C.REPEAT_MODE_OFF:
+            case MODE_OFF:
             default:
                 // "Enable repeat" means ALL first (plan assumption A2).
-                next = C.REPEAT_MODE_ALL;
+                next = MODE_ALL;
                 break;
         }
         sMode = next;
@@ -110,7 +119,7 @@ public final class RepeatControl {
 
     /** Clears the held mode and all listeners so unit tests start isolated. */
     public static synchronized void resetForTests() {
-        sMode = C.REPEAT_MODE_OFF;
+        sMode = MODE_OFF;
         sListeners.clear();
     }
 }

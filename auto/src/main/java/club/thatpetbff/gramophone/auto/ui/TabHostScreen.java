@@ -20,7 +20,6 @@ import androidx.car.app.model.Tab;
 import androidx.car.app.model.TabContents;
 import androidx.car.app.model.TabTemplate;
 import androidx.car.app.model.Template;
-import androidx.media3.common.C;
 
 import org.jellyfin.apiclient.model.dto.BaseItemDto;
 
@@ -102,8 +101,9 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
 
     /**
      * RepeatControl notifies listeners synchronously on cycle(); the listener
-     * only repaints (plan §4). Registered in the constructor, removed in
-     * onDestroy — a session-scoped screen must not outlive its registration.
+     * only repaints (plan §4). Registered in the constructor; androidx.car.app.Screen
+     * exposes no destroy hook (verified 2026-12-28), so the registration is never
+     * explicitly removed — RepeatControl.removeListener stays available for tests.
      */
     private final Runnable repeatListener = new Runnable() {
         @Override
@@ -176,14 +176,6 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
             activeTab = tabContentId;
             invalidate();
         }
-    }
-
-    @Override
-    protected void onDestroy() {
-        // Plan §4 lifecycle choice: the listener registered in the constructor
-        // is removed here so a destroyed screen never repaints.
-        RepeatControl.removeListener(repeatListener);
-        super.onDestroy();
     }
 
     /**
@@ -534,10 +526,10 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
     /** Mode-specific icon res; ic_repeat_* vectors ship with the repeat seam. */
     static int repeatIconRes() {
         int mode = RepeatControl.mode();
-        if (mode == C.REPEAT_MODE_ALL) {
+        if (mode == RepeatControl.MODE_ALL) {
             return R.drawable.ic_repeat_all;
         }
-        if (mode == C.REPEAT_MODE_ONE) {
+        if (mode == RepeatControl.MODE_ONE) {
             return R.drawable.ic_repeat_one;
         }
         return R.drawable.ic_repeat_off;

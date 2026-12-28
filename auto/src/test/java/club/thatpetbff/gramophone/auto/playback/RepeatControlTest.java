@@ -5,7 +5,6 @@ package club.thatpetbff.gramophone.auto.playback;
 
 import static org.junit.Assert.assertEquals;
 
-import androidx.media3.common.C;
 
 import org.junit.After;
 import org.junit.Before;
@@ -36,18 +35,18 @@ public class RepeatControlTest {
 
     @Test
     public void cycleOrderIsOffAllOne() {
-        assertEquals("default mode is OFF", C.REPEAT_MODE_OFF, RepeatControl.mode());
+        assertEquals("default mode is OFF", RepeatControl.MODE_OFF, RepeatControl.mode());
 
         assertEquals("first cycle enables repeat as ALL",
-                C.REPEAT_MODE_ALL, RepeatControl.cycle());
-        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.mode());
+                RepeatControl.MODE_ALL, RepeatControl.cycle());
+        assertEquals(RepeatControl.MODE_ALL, RepeatControl.mode());
 
-        assertEquals("second cycle is ONE", C.REPEAT_MODE_ONE, RepeatControl.cycle());
-        assertEquals(C.REPEAT_MODE_ONE, RepeatControl.mode());
+        assertEquals("second cycle is ONE", RepeatControl.MODE_ONE, RepeatControl.cycle());
+        assertEquals(RepeatControl.MODE_ONE, RepeatControl.mode());
 
         assertEquals("third cycle returns to OFF",
-                C.REPEAT_MODE_OFF, RepeatControl.cycle());
-        assertEquals(C.REPEAT_MODE_OFF, RepeatControl.mode());
+                RepeatControl.MODE_OFF, RepeatControl.cycle());
+        assertEquals(RepeatControl.MODE_OFF, RepeatControl.mode());
     }
 
     @Test
@@ -81,13 +80,13 @@ public class RepeatControlTest {
     public void applyToNullPlayerIsNoOp() {
         // cycle() reaches JellywingMediaLibraryService.getPlayer(), which is
         // null in a JVM run (no service session): it must not NPE.
-        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.cycle());
-        assertEquals(C.REPEAT_MODE_ONE, RepeatControl.cycle());
-        assertEquals(C.REPEAT_MODE_OFF, RepeatControl.cycle());
+        assertEquals(RepeatControl.MODE_ALL, RepeatControl.cycle());
+        assertEquals(RepeatControl.MODE_ONE, RepeatControl.cycle());
+        assertEquals(RepeatControl.MODE_OFF, RepeatControl.cycle());
 
         // applyTo(null) directly is also a no-op, never a throw.
         RepeatControl.applyTo(null);
-        assertEquals(C.REPEAT_MODE_OFF, RepeatControl.mode());
+        assertEquals(RepeatControl.MODE_OFF, RepeatControl.mode());
     }
 
     @Test
@@ -95,13 +94,13 @@ public class RepeatControlTest {
         final AtomicInteger fires = new AtomicInteger();
         RepeatControl.addListener(fires::incrementAndGet);
         RepeatControl.cycle();
-        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.mode());
+        assertEquals(RepeatControl.MODE_ALL, RepeatControl.mode());
 
         RepeatControl.resetForTests();
-        assertEquals("reset restores the default mode", C.REPEAT_MODE_OFF, RepeatControl.mode());
+        assertEquals("reset restores the default mode", RepeatControl.MODE_OFF, RepeatControl.mode());
 
         RepeatControl.cycle();
         assertEquals("reset removed the listener", 0, fires.get());
-        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.mode());
+        assertEquals(RepeatControl.MODE_ALL, RepeatControl.mode());
     }
 }

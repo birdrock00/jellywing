@@ -25,7 +25,6 @@ import androidx.car.app.model.Tab;
 import androidx.car.app.model.TabTemplate;
 import androidx.car.app.model.Template;
 import androidx.car.app.testing.TestCarContext;
-import androidx.media3.common.C;
 import androidx.test.core.app.ApplicationProvider;
 
 import org.jellyfin.apiclient.model.dto.BaseItemDto;
@@ -296,15 +295,15 @@ public class TabHostScreenTest {
         RepeatControl.resetForTests();
         TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
         assertEquals("Repeat starts OFF (predecessor L2 baseline)",
-                C.REPEAT_MODE_OFF, RepeatControl.mode());
+                RepeatControl.MODE_OFF, RepeatControl.mode());
         assertEquals("OFF maps to ic_repeat_off",
                 R.drawable.ic_repeat_off, TabHostScreen.repeatIconRes());
         RepeatControl.cycle(); // OFF -> ALL
-        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.mode());
+        assertEquals(RepeatControl.MODE_ALL, RepeatControl.mode());
         assertEquals("ALL maps to ic_repeat_all",
                 R.drawable.ic_repeat_all, TabHostScreen.repeatIconRes());
         RepeatControl.cycle(); // ALL -> ONE
-        assertEquals(C.REPEAT_MODE_ONE, RepeatControl.mode());
+        assertEquals(RepeatControl.MODE_ONE, RepeatControl.mode());
         assertEquals("ONE maps to ic_repeat_one",
                 R.drawable.ic_repeat_one, TabHostScreen.repeatIconRes());
         // Every rebuild's tab bar carries an end action for the CURRENT mode;
