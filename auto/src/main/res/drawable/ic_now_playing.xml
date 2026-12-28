@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- jellywing-auto-bottombar (plan §1) — Now-playing control-tile glyph:
+     eighth note. Accent #00A4DC on transparent (design spec §1.4), 24dp
+     viewport, style-matched to the ic_cat_* vectors. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#00A4DC"
+      android:pathData="M9,14.5 A3,3 0 0,1 9,20.5 A3,3 0 0,1 9,14.5 Z M11.2,4 L13.2,4 L13.2,17.5 L11.2,17.5 Z M13.2,4 C16.5,5 19,7.2 19,10.5 L19,13.2 C17.8,11 15.8,9.6 13.2,9.2 Z"/>
+</vector>

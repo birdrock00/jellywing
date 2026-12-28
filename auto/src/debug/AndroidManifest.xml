@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DEBUG-ONLY manifest for the :auto module: declares the on-device gate
+     harness activity (GateActivity), which exists solely in debug builds to
+     drive the real media stack end-to-end on an emulator for the acceptance
+     gate. It is never merged into release artifacts. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name="club.thatpetbff.gramophone.auto.gate.GateActivity"
+            android:exported="true"
+            android:label="Jellywing Auto Gate"
+            android:theme="@android:style/Theme.Material" />
+    </application>
+
+</manifest>

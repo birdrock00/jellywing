@@ -1,0 +1,70 @@
+<!-- Jellywing Auto — part of Jellywing.
+     SPDX-License-Identifier: GPL-3.0-or-later
+     See LICENSE in the repository root. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Required for MediaPlaybackTemplate access (V2#2). -->
+    <uses-permission android:name="androidx.car.app.MEDIA_TEMPLATES"/>
+
+    <!-- Single-APK companion distribution (V2#6): the media templates host is
+         optional on the phone; the CarAppService below is what AA binds to. -->
+    <uses-feature
+        android:name="android.software.car.templates_host.media"
+        android:required="false"/>
+
+    <application>
+        <!-- Templated media app descriptor (V2#5). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc"/>
+
+        <!-- Car App API 9 (operator decision 2026-12-29, jellywing-auto-
+             bottombar addendum): MediaPlaybackTemplate needs 8+ (V2#3), and
+             the tab-bar repeat end action (TabTemplate.setEndAction) needs 9.
+             Trade-off accepted by the operator: Car API 8 hosts are excluded. -->
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="9"/>
+
+        <!-- CarAppService: action verified as CarAppService.SERVICE_INTERFACE in
+             app-1.7.0.aar; the MEDIA category string is from the templated-media
+             docs (V2#1) — 1.7.0 has no CATEGORY_MEDIA constant, so it is a
+             literal here. Exported so the car host can bind.
+             NOTE: the V2#6 trampoline CarAppActivity + CalMediaActivityComponent
+             meta-data were OMITTED: neither string exists in the car-app 1.7.0
+             AAR manifest or classes.jar (verified 2026-12-15) and could not be
+             confirmed anywhere local — do not guess. -->
+        <service
+            android:name=".JellywingCarAppService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService"/>
+                <category android:name="androidx.car.app.category.MEDIA"/>
+            </intent-filter>
+        </service>
+
+        <!-- media3 library service for playback + smart experiences (ADJ-5).
+             Action verified as MediaLibraryService.SERVICE_INTERFACE in
+             media3-session-1.10.1.aar.
+
+             foregroundServiceType="mediaPlayback" is REQUIRED: media3's
+             MediaNotificationManager calls startForeground()/updateNotification()
+             with FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK (0x2), and Android 14+
+             throws IllegalArgumentException "foregroundServiceType 0x2 is not a
+             subset of foregroundServiceType attribute 0x0 in service element of
+             manifest file" when the service element omits it — which silently
+             suppresses the media notification (observed on the emulator gate,
+             2026-12-15; the session stayed active but no notification rendered).
+             The FOREGROUND_SERVICE and FOREGROUND_SERVICE_MEDIA_PLAYBACK
+             permissions are declared in :app's merged manifest; the attribute is
+             inert below API 29. -->
+        <service
+            android:name=".JellywingMediaLibraryService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService"/>
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

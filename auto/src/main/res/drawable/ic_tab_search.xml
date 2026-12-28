@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- jellywing-auto-bottombar (plan §1) — Search tab glyph: magnifying glass.
+     Ring drawn as outer-CW + inner-CCW circles under the default nonzero fill
+     (no android:fillType, which needs API 24; repo minSdk is 23).
+     Accent #00A4DC on transparent, 24dp viewport, style-matched to ic_cat_*. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#00A4DC"
+      android:pathData="M9.5,3 A6.5,6.5 0 0,1 9.5,16 A6.5,6.5 0 0,1 9.5,3 Z M9.5,5.5 A4,4 0 0,0 9.5,13.5 A4,4 0 0,0 9.5,5.5 Z M14.2,13.2 L19.9,18.9 L18.5,20.3 L12.8,14.6 Z"/>
+</vector>

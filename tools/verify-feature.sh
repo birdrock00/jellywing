@@ -16,6 +16,17 @@
 #        DEVICE_TIER=1 sh tools/verify-feature.sh  also run the instrumented device tier (~2.5 min,
 #                                                  boots the QA AVD; see tools/verify-instrumented.sh)
 
+# The verify-gate extension (.pi/extensions/verify-gate.ts) invokes this script as
+# `sh tools/verify-feature.sh`, and the usage block above documents that same form —
+# but the body below is bash (shebang, `set -o pipefail`, [[ ]], arrays, process
+# substitution). On hosts where /bin/sh is not bash (e.g. dash) that combination dies
+# at the first bash-only line before ANY check runs. Re-exec under bash — the
+# interpreter this script's shebang already declares — so every check runs exactly as
+# written. The guard itself is POSIX-sh; no check is added, removed, or altered by it.
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
+
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" || exit 3
 
@@ -144,7 +155,12 @@ fi
 # --- 7. harness preflight + task/spec pairing -----------------------------------------------------
 # init.sh already runs validate-board and the readiness sweep, so those are not re-implemented here.
 if [[ -f .harness/init.sh ]]; then
-  if ! sh .harness/init.sh >/tmp/vf-init.log 2>&1; then
+  # bash, not sh: init.sh is bash-only (its shebang is bash and it runs
+  # `set -euo pipefail`). Invoking it via `sh` on a dash host dies at init.sh line 8
+  # with a parse error that mimics a check failure — the same interpreter mismatch the
+  # re-exec guard above fixes for this script. The check's intent is init.sh's real
+  # verdict, which only a bash interpreter can produce.
+  if ! bash .harness/init.sh >/tmp/vf-init.log 2>&1; then
     echo "--- .harness/init.sh (tail) ---"; tail -25 /tmp/vf-init.log
     fail "harness init.sh exited non-zero"
   fi

@@ -6,7 +6,9 @@ android {
 
     defaultConfig {
         applicationId 'club.thatpetbff.gramophone'
-        minSdk = 23
+        // 24: androidx.car.app:app:1.9.0-alpha03 declares minSdk 24 (manifest merger);
+        // :auto merges into the :app APK, so the app follows. Android 7.0+.
+        minSdk = 24
         targetSdk = 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
 
@@ -72,6 +74,8 @@ android {
 }
 
 dependencies {
+    implementation project(':auto')
+
     testImplementation 'junit:junit:4.13.2'
 
     androidTestImplementation 'androidx.test:core:1.7.0'

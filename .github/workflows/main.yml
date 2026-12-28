@@ -44,6 +44,31 @@ jobs:
       - name: Build debug
         run: ./gradlew clean assembleDebug testDebugUnitTest --stacktrace
 
+      - name: Debug inspect resolved artifacts
+        if: failure()
+        continue-on-error: true
+        run: |
+          echo "=== dependencyInsight: media3-common ==="
+          ./gradlew -q :auto:dependencyInsight --dependency media3-common --configuration debugCompileClasspath || true
+          echo "=== dependencyInsight: androidx.car.app ==="
+          ./gradlew -q :auto:dependencyInsight --dependency androidx.car.app:app --configuration debugCompileClasspath || true
+          echo "=== media3-common AARs in cache ==="
+          for MC in $(find ~/.gradle/caches -name 'media3-common-*.aar' 2>/dev/null | head -3); do
+            echo "== $MC =="
+            D=$(mktemp -d)
+            unzip -o -q "$MC" classes.jar -d "$D" || continue
+            unzip -o -q "$D/classes.jar" 'androidx/media3/common/C.class' -d "$D" || echo "NO C CLASS"
+            javap -p -classpath "$D" androidx.media3.common.C 2>/dev/null | grep -E "REPEAT_MODE|class C" || echo "NO REPEAT_MODE CONSTANTS"
+          done
+          echo "=== car-app AAR: does it bundle androidx.media3.common.C? ==="
+          CAR=$(find ~/.gradle/caches -name 'app-1.9.0-alpha03.aar' 2>/dev/null | head -1)
+          if [ -n "$CAR" ]; then
+            D=$(mktemp -d)
+            unzip -o -q "$CAR" classes.jar -d "$D"
+            unzip -l "$D/classes.jar" | grep -E "androidx/media3/common/C\.class" || echo "CAR_APP_DOES_NOT_BUNDLE_C"
+          fi
+          echo "=== done ==="
+
       - name: Build release
         if: env.HAS_SIGNING_KEY == 'true'
         env:
@@ -51,6 +76,23 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
+
+      - name: Print release signing certificate fingerprint
+        if: env.HAS_SIGNING_KEY == 'true'
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER_BIN="$(find "$SDK_ROOT/build-tools" -name apksigner -type f 2>/dev/null | sort | tail -n 1)"
+          if [ -z "$APKSIGNER_BIN" ]; then
+            echo "ERROR: apksigner not found under $SDK_ROOT/build-tools"
+            exit 1
+          fi
+          RELEASE_APK="$(find app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
+          if [ -z "$RELEASE_APK" ]; then
+            echo "ERROR: no release APK found under app/build/outputs/apk/release"
+            exit 1
+          fi
+          echo "Release APK: $RELEASE_APK"
+          "$APKSIGNER_BIN" verify --print-certs "$RELEASE_APK"
 
       - name: Package APKs
         run: |
@@ -68,6 +110,14 @@ jobs:
           path: artifacts/*.apk
           if-no-files-found: error
 
+      - name: Fail fast if signing secrets are missing
+        if: env.HAS_SIGNING_KEY != 'true'
+        run: |
+          echo "ERROR: release signing is not configured (STORE_DATA / STORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD are unset)."
+          echo "No signed release APK was built, so the release step would silently glob-miss artifacts/*-release.apk."
+          echo "Set the signing secrets to publish a release; debug artifacts from this run are still uploaded."
+          exit 1
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -83,3 +133,70 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "${{ steps.build_date.outputs.title }}" \
             --notes-file "$notes_file"
+
+  verify-apk:
+    runs-on: ubuntu-latest
+    # Verification-only job: read access is sufficient; do not widen to contents: write.
+    permissions:
+      contents: read
+    env:
+      HAS_SIGNING_KEY: ${{ secrets.STORE_DATA != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_ALIAS != '' && secrets.KEY_PASSWORD != '' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Restore signing key
+        if: env.HAS_SIGNING_KEY == 'true'
+        run: echo "${STORE_DATA}" | base64 --decode > store.jks
+        env:
+          STORE_DATA: ${{ secrets.STORE_DATA }}
+
+      - name: Build release APK
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Inspect APKs with aapt
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          AAPT_BIN="$(find "$SDK_ROOT/build-tools" -name aapt -type f 2>/dev/null | sort | tail -n 1)"
+          if [ -z "$AAPT_BIN" ]; then
+            echo "ERROR: aapt not found under $SDK_ROOT/build-tools"
+            exit 1
+          fi
+          echo "Using aapt: $AAPT_BIN"
+          APK_COUNT=0
+          while IFS= read -r APK; do
+            APK_COUNT=$((APK_COUNT + 1))
+            echo "=== badging: $APK ==="
+            BADGING="$("$AAPT_BIN" dump badging "$APK")"
+            echo "$BADGING"
+            echo "--- summary: package id, launchable-activity, icon resources ---"
+            echo "$BADGING" | grep -E "^package: name=|^launchable-activity:|icon" || true
+            if ! echo "$BADGING" | grep -q "^package: name="; then
+              echo "ERROR: $APK has no package line in aapt badging output"
+              exit 1
+            fi
+            if ! echo "$BADGING" | grep -q "^launchable-activity: name='club.thatpetbff.gramophone.activities.SplashActivity'"; then
+              echo "ERROR: $APK reports no launchable-activity club.thatpetbff.gramophone.activities.SplashActivity"
+              exit 1
+            fi
+            echo "OK: $APK"
+          done < <(find app/build/outputs/apk -name '*.apk' -type f)
+          if [ "$APK_COUNT" -eq 0 ]; then
+            echo "ERROR: no APKs found under app/build/outputs/apk"
+            exit 1
+          fi
