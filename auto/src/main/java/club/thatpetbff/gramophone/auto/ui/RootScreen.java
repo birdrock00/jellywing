@@ -36,6 +36,10 @@ import club.thatpetbff.gramophone.auto.data.PageResult;
  * not an Item, so the recents are plain LARGE GridItems above the tiles —
  * position and omit-when-empty behavior preserved, the section header
  * primitive is unavailable on GridTemplate in 1.7.0.
+ *
+ * <p>Superseded as session root by {@link TabHostScreen}
+ * (jellywing-auto-bottombar); retained for its test seams. Zero behavior
+ * change from that order — this file's javadoc note is the only edit.
  */
 public class RootScreen extends Screen {
 

@@ -41,6 +41,7 @@ import club.thatpetbff.gramophone.auto.data.LibraryNode;
 import club.thatpetbff.gramophone.auto.data.LibraryQuery;
 import club.thatpetbff.gramophone.auto.data.PageResult;
 import club.thatpetbff.gramophone.auto.playback.PlaybackReporter;
+import club.thatpetbff.gramophone.auto.playback.RepeatControl;
 import club.thatpetbff.gramophone.auto.playback.StreamUrlFactory;
 
 /**
@@ -160,6 +161,7 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         player.addListener(playbackListener);
         reporter = makeReporter();
         sPlayer = player;
+        RepeatControl.applyTo(player);
     }
 
     @Override

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Repeat mode OFF icon (work order jellywing-auto-bottombar): the repeat
+     glyph crossed out by a diagonal stroke, accent #00A4DC on transparent,
+     24dp like ic_cat_*.xml. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#00A4DC"
+      android:pathData="M7,7h10v3l4,-4 -4,-4v3H5v6h2V7zm10,10H7v-3l-4,4 4,4v-3h12v-6h-2v4z"/>
+  <path android:strokeColor="#00A4DC" android:strokeWidth="2"
+      android:pathData="M4,20 L20,4"/>
+</vector>

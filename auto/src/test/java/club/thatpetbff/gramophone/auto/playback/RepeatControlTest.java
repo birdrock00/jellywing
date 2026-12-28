@@ -1,0 +1,107 @@
+/* Jellywing Auto — part of Jellywing.
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * See LICENSE in the repository root. */
+package club.thatpetbff.gramophone.auto.playback;
+
+import static org.junit.Assert.assertEquals;
+
+import androidx.media3.common.C;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * B5 acceptance (plan §5): the repeat cycle OFF → ALL → ONE → OFF, listener
+ * firing/removal, and the null-player no-op path, all on a plain JVM (no
+ * Robolectric — the mode field is independent of the player, and listener
+ * invocation is synchronous in the calling thread by design, so no looper is
+ * needed). JellywingMediaLibraryService.getPlayer() is null throughout these
+ * tests (no service session in a JVM run), which is exactly the
+ * applyToNullPlayerIsNoOp path.
+ */
+public class RepeatControlTest {
+
+    @Before
+    public void resetBefore() {
+        RepeatControl.resetForTests();
+    }
+
+    @After
+    public void resetAfter() {
+        RepeatControl.resetForTests();
+    }
+
+    @Test
+    public void cycleOrderIsOffAllOne() {
+        assertEquals("default mode is OFF", C.REPEAT_MODE_OFF, RepeatControl.mode());
+
+        assertEquals("first cycle enables repeat as ALL",
+                C.REPEAT_MODE_ALL, RepeatControl.cycle());
+        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.mode());
+
+        assertEquals("second cycle is ONE", C.REPEAT_MODE_ONE, RepeatControl.cycle());
+        assertEquals(C.REPEAT_MODE_ONE, RepeatControl.mode());
+
+        assertEquals("third cycle returns to OFF",
+                C.REPEAT_MODE_OFF, RepeatControl.cycle());
+        assertEquals(C.REPEAT_MODE_OFF, RepeatControl.mode());
+    }
+
+    @Test
+    public void listenerFiresOnCycle() {
+        final AtomicInteger fires = new AtomicInteger();
+        RepeatControl.addListener(fires::incrementAndGet);
+
+        RepeatControl.cycle();
+        assertEquals("listener fired once for the first cycle", 1, fires.get());
+
+        RepeatControl.cycle();
+        RepeatControl.cycle();
+        assertEquals("listener fires synchronously on every cycle", 3, fires.get());
+    }
+
+    @Test
+    public void removeListenerStopsFiring() {
+        final AtomicInteger fires = new AtomicInteger();
+        final Runnable listener = fires::incrementAndGet;
+        RepeatControl.addListener(listener);
+        RepeatControl.cycle();
+        assertEquals(1, fires.get());
+
+        RepeatControl.removeListener(listener);
+        RepeatControl.cycle();
+        RepeatControl.cycle();
+        assertEquals("removed listener stops firing", 1, fires.get());
+    }
+
+    @Test
+    public void applyToNullPlayerIsNoOp() {
+        // cycle() reaches JellywingMediaLibraryService.getPlayer(), which is
+        // null in a JVM run (no service session): it must not NPE.
+        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.cycle());
+        assertEquals(C.REPEAT_MODE_ONE, RepeatControl.cycle());
+        assertEquals(C.REPEAT_MODE_OFF, RepeatControl.cycle());
+
+        // applyTo(null) directly is also a no-op, never a throw.
+        RepeatControl.applyTo(null);
+        assertEquals(C.REPEAT_MODE_OFF, RepeatControl.mode());
+    }
+
+    @Test
+    public void resetForTestsClearsModeAndListeners() {
+        final AtomicInteger fires = new AtomicInteger();
+        RepeatControl.addListener(fires::incrementAndGet);
+        RepeatControl.cycle();
+        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.mode());
+
+        RepeatControl.resetForTests();
+        assertEquals("reset restores the default mode", C.REPEAT_MODE_OFF, RepeatControl.mode());
+
+        RepeatControl.cycle();
+        assertEquals("reset removed the listener", 0, fires.get());
+        assertEquals(C.REPEAT_MODE_ALL, RepeatControl.mode());
+    }
+}

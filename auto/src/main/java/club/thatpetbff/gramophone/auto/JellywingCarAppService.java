@@ -16,6 +16,7 @@ import club.thatpetbff.gramophone.auto.auth.StubApiSelector;
 import club.thatpetbff.gramophone.auto.data.JellyfinApi;
 import club.thatpetbff.gramophone.auto.ui.Nav;
 import club.thatpetbff.gramophone.auto.ui.RootScreen;
+import club.thatpetbff.gramophone.auto.ui.TabHostScreen;
 
 /**
  * Android Auto entry service (ADJ-5): hosts the car template UI supplied by
@@ -49,7 +50,9 @@ public class JellywingCarAppService extends CarAppService {
                             "ScreenManager service is unavailable on this head unit");
                 }
                 Nav nav = new Nav(screenManager);
-                return new RootScreen(ctx, api, nav);
+                // jellywing-auto-bottombar: the session root is the four-tab
+                // host; RootScreen is superseded (retained for its test seams).
+                return new TabHostScreen(ctx, api, nav);
             }
         };
     }
