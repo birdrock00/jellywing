@@ -44,6 +44,31 @@ jobs:
       - name: Build debug
         run: ./gradlew clean assembleDebug testDebugUnitTest --stacktrace
 
+      - name: Debug inspect resolved artifacts
+        if: failure()
+        continue-on-error: true
+        run: |
+          echo "=== dependencyInsight: media3-common ==="
+          ./gradlew -q :auto:dependencyInsight --dependency media3-common --configuration debugCompileClasspath || true
+          echo "=== dependencyInsight: androidx.car.app ==="
+          ./gradlew -q :auto:dependencyInsight --dependency androidx.car.app:app --configuration debugCompileClasspath || true
+          echo "=== media3-common AARs in cache ==="
+          for MC in $(find ~/.gradle/caches -name 'media3-common-*.aar' 2>/dev/null | head -3); do
+            echo "== $MC =="
+            D=$(mktemp -d)
+            unzip -o -q "$MC" classes.jar -d "$D" || continue
+            unzip -o -q "$D/classes.jar" 'androidx/media3/common/C.class' -d "$D" || echo "NO C CLASS"
+            javap -p -classpath "$D" androidx.media3.common.C 2>/dev/null | grep -E "REPEAT_MODE|class C" || echo "NO REPEAT_MODE CONSTANTS"
+          done
+          echo "=== car-app AAR: does it bundle androidx.media3.common.C? ==="
+          CAR=$(find ~/.gradle/caches -name 'app-1.9.0-alpha03.aar' 2>/dev/null | head -1)
+          if [ -n "$CAR" ]; then
+            D=$(mktemp -d)
+            unzip -o -q "$CAR" classes.jar -d "$D"
+            unzip -l "$D/classes.jar" | grep -E "androidx/media3/common/C\.class" || echo "CAR_APP_DOES_NOT_BUNDLE_C"
+          fi
+          echo "=== done ==="
+
       - name: Build release
         if: env.HAS_SIGNING_KEY == 'true'
         env:
