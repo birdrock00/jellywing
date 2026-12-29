@@ -71,6 +71,12 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
      *  per-instance state (the emitted-items cache and the reporter). */
     private static volatile JellywingMediaLibraryService sInstance;
 
+    /** Queue entries tracked by the playback entry points, in playback order. */
+    private static volatile List<QueueSnapshot.Entry> sQueueEntries = Collections.emptyList();
+
+    /** Index into {@link #sQueueEntries} of the current item, or -1 when idle. */
+    private static volatile int sQueueCurrentIndex = -1;
+
     /** Synthetic mediaId of the library root node. */
     static final String ROOT_MEDIA_ID = "root";
 
@@ -143,6 +149,15 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         @Override
         public void onMediaItemTransition(MediaItem item, int reason) {
             currentItemId = item != null ? item.mediaId : null;
+            if (item != null && item.mediaId != null) {
+                List<QueueSnapshot.Entry> entries = sQueueEntries;
+                for (int i = 0; i < entries.size(); i++) {
+                    if (item.mediaId.equals(entries.get(i).getId())) {
+                        sQueueCurrentIndex = i;
+                        break;
+                    }
+                }
+            }
         }
     };
 
@@ -176,6 +191,8 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         }
         reporter = null;
         currentItemId = null;
+        sQueueEntries = Collections.emptyList();
+        sQueueCurrentIndex = -1;
         sInstance = null;
         sPlayer = null;
         session = null;
@@ -256,6 +273,10 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         player.prepare();
         player.play();
 
+        sQueueEntries = Collections.singletonList(new QueueSnapshot.Entry(
+                jellyfinItemId,
+                item != null && item.getName() != null ? item.getName() : jellyfinItemId));
+        sQueueCurrentIndex = 0;
         self.currentItemId = jellyfinItemId;
         if (self.reporter != null) {
             self.reporter.onTrackStarted(jellyfinItemId);
@@ -280,12 +301,16 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         }
 
         List<MediaItem> mediaItems = new ArrayList<>(items.size());
+        List<QueueSnapshot.Entry> queueEntries = new ArrayList<>(items.size());
         String firstId = null;
         for (BaseItemDto item : items) {
             if (item == null || item.getId() == null || item.getId().isEmpty()) {
                 continue;
             }
             mediaItems.add(buildMediaItem(self, item.getId(), item).mediaItem);
+            queueEntries.add(new QueueSnapshot.Entry(
+                    item.getId(),
+                    item.getName() != null ? item.getName() : item.getId()));
             if (firstId == null) {
                 firstId = item.getId();
             }
@@ -295,6 +320,8 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         }
 
         player.setMediaItems(mediaItems);
+        sQueueEntries = queueEntries;
+        sQueueCurrentIndex = 0;
         // Silent: apply setShuffleModeEnabled after setMediaItems (which may
         // reset it) without firing ShuffleControl listeners mid-click.
         ShuffleControl.setEnabled(shuffle, true);
@@ -308,47 +335,23 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
     }
 
     /**
-     * Immutable snapshot of the live queue, read from the player timeline
-     * on each call (never cached). Empty when there is no player or the
-     * queue is empty; each entry's title comes from the item's media
-     * metadata, falling back to its media id.
+     * Immutable snapshot of the tracked queue, without touching the player.
+     * Empty when no queue has been loaded; each entry's title comes from
+     * the item's name, falling back to its id.
      */
     public static QueueSnapshot queueSnapshot() {
-        ExoPlayer player = sPlayer;
-        if (player == null) {
-            return QueueSnapshot.empty();
-        }
-        int count = player.getMediaItemCount();
-        if (count <= 0) {
-            return QueueSnapshot.empty();
-        }
-        List<QueueSnapshot.Entry> entries = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) {
-            MediaItem mediaItem = player.getMediaItem(i);
-            if (mediaItem == null) {
-                // Keep indices aligned with the timeline even for a null slot.
-                entries.add(new QueueSnapshot.Entry(null, ""));
-                continue;
-            }
-            MediaMetadata metadata = mediaItem.getMediaMetadata();
-            CharSequence title = metadata != null ? metadata.getTitle() : null;
-            String displayTitle = title != null && title.length() > 0
-                    ? title.toString()
-                    : mediaItem.getMediaId();
-            entries.add(new QueueSnapshot.Entry(mediaItem.getMediaId(), displayTitle));
-        }
-        return new QueueSnapshot(entries, player.getCurrentMediaItemIndex(),
-                player.isShuffleModeEnabled());
+        return new QueueSnapshot(sQueueEntries, sQueueCurrentIndex, ShuffleControl.isEnabled());
     }
 
     /** Seeks to queue position {@code index} and plays. No-op on no player or out of range. */
     public static void seekToQueueIndex(int index) {
         ExoPlayer player = sPlayer;
-        if (player == null || index < 0 || index >= player.getMediaItemCount()) {
+        if (player == null || index < 0 || index >= sQueueEntries.size()) {
             return;
         }
-        player.seekToMediaItem(index);
+        player.seekTo(index, 0);
         player.play();
+        sQueueCurrentIndex = index;
     }
 
     /** A built {@link MediaItem} plus the stream auth headers it may need. */
