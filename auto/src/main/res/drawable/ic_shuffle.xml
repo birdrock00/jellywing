@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cockpit shuffle glyph: two diagonal arrows crossing at the centre,
+     heads top-right and bottom-right. Tinted at runtime; base fill is
+     white, matching the ic_cat_* convention. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#FFFFFF"
+      android:pathData="M6.3,20.3 L18.3,8.3 L15.8,5.8 L3.8,17.8 Z M21,3 L13,3 L21,11 Z M6.3,3.8 L18.3,15.8 L15.8,18.3 L3.8,6.3 Z M21,21 L21,13 L13,21 Z"/>
+</vector>

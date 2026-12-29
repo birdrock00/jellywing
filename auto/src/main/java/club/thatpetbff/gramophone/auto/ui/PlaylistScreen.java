@@ -18,13 +18,16 @@ import androidx.car.app.model.Template;
 
 import org.jellyfin.apiclient.model.dto.BaseItemDto;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import club.thatpetbff.gramophone.auto.JellywingMediaLibraryService;
 import club.thatpetbff.gramophone.auto.R;
 import club.thatpetbff.gramophone.auto.data.ItemMapper;
 import club.thatpetbff.gramophone.auto.data.JellyfinApi;
 import club.thatpetbff.gramophone.auto.data.PageResult;
+import club.thatpetbff.gramophone.auto.playback.QueuePlanner;
 
 /**
  * Playlist detail (design spec §3.6): track rows with anatomy identical to
@@ -104,11 +107,21 @@ public class PlaylistScreen extends Screen {
         }
 
         ItemList.Builder items = new ItemList.Builder();
-        for (final BaseItemDto track : tracks) {
+        for (int index = 0; index < tracks.size(); index++) {
+            final BaseItemDto track = tracks.get(index);
+            final int start = index;
             Row.Builder row = new Row.Builder()
                     .setTitle(nameOf(track))
                     .addText(songSubtitle(track, context))
                     .setImage(artFor(context, track))
+                    .setOnClickListener(new OnClickListener() {
+                        @Override
+                        public void onClick() {
+                            // Play from the tapped track forward through the
+                            // retained loaded list, not just this one track.
+                            playFromIndex(start);
+                        }
+                    })
                     .addAction(new Action.Builder()
                             .setTitle(context.getString(R.string.jw_action_add_to_playlist))
                             .setOnClickListener(new OnClickListener() {
@@ -127,6 +140,35 @@ public class PlaylistScreen extends Screen {
                         .build())
                 .setSingleList(items.build())
                 .build();
+    }
+
+    /**
+     * Plays the loaded {@code tracks} from {@code start} to the end as one
+     * unshuffled queue. {@code tracks} is the retained fetch result, so the
+     * tapped index still resolves against the full playlist after repaint.
+     */
+    private void playFromIndex(int start) {
+        if (tracks == null || tracks.isEmpty()) {
+            return;
+        }
+        List<String> ids = new ArrayList<>(tracks.size());
+        for (BaseItemDto track : tracks) {
+            ids.add(track.getId());
+        }
+        List<String> queueIds = QueuePlanner.queueFromIndex(ids, start);
+        if (queueIds.isEmpty()) {
+            return;
+        }
+        List<BaseItemDto> queue = new ArrayList<>(queueIds.size());
+        for (String id : queueIds) {
+            for (BaseItemDto track : tracks) {
+                if (id != null && id.equals(track.getId())) {
+                    queue.add(track);
+                    break;
+                }
+            }
+        }
+        JellywingMediaLibraryService.playTracks(queue, false);
     }
 
     private CarIcon categoryIcon(Context context) {

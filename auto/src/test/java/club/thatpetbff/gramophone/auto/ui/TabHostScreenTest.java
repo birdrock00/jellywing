@@ -19,6 +19,7 @@ import androidx.car.app.model.GridItem;
 import androidx.car.app.model.GridTemplate;
 import androidx.car.app.model.Item;
 import androidx.car.app.model.ListTemplate;
+import androidx.car.app.model.MessageTemplate;
 import androidx.car.app.model.OnClickDelegate;
 import androidx.car.app.model.Row;
 import androidx.car.app.model.Tab;
@@ -36,6 +37,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import club.thatpetbff.gramophone.auto.R;
@@ -135,9 +137,13 @@ public class TabHostScreenTest {
                 Action.TYPE_CUSTOM, endAction.getType());
     }
 
-    /** B1: the library grid carries the persistent controls + recents + six frozen tiles. */
+    /**
+     * Seam B cockpit: Shuffle All first, Now playing second, Shuffle
+     * Favorites third, then recents, Libraries, then the six frozen
+     * category tiles. GridTemplate only, LARGE items, no header.
+     */
     @Test
-    public void libraryContentCarriesPersistentControls() {
+    public void libraryContentIsCockpitInCockpitLayoutOrder() {
         TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
         Template content = tabHost.contentFor(TabHostScreen.CONTENT_LIBRARY);
         assertNotNull("Library tab content must exist", content);
@@ -145,31 +151,132 @@ public class TabHostScreenTest {
                 + content.getClass().getName(), content instanceof GridTemplate);
         GridTemplate grid = (GridTemplate) content;
         assertNotNull("Library grid must carry an item list", grid.getSingleList());
+        assertEquals("Cockpit grid must use LARGE items",
+                GridTemplate.ITEM_SIZE_LARGE, grid.getItemSize());
         List<Item> items = grid.getSingleList().getItems();
-        // 2 control tiles + 3 stub recents + 6 category tiles = 11 (stub API).
-        assertTrue("Library grid must carry controls + recents + six tiles (>= 9), got "
-                + items.size(), items.size() >= 9);
-        assertEquals("First Library grid item must be the re-homed Now-playing tile",
-                carContext.getString(R.string.jw_action_now_playing),
+        // 3 quick actions + 3 stub recents + Libraries + 6 category tiles = 13.
+        assertEquals("Cockpit grid must carry quick actions + recents + Libraries + six tiles",
+                13, items.size());
+        assertEquals("First cockpit item must be Shuffle All",
+                carContext.getString(R.string.jw_action_shuffle_all),
                 ((GridItem) items.get(0)).getTitle().toString());
+        assertEquals("Second cockpit item must be Now playing",
+                carContext.getString(R.string.jw_action_now_playing),
+                ((GridItem) items.get(1)).getTitle().toString());
+        assertEquals("Third cockpit item must be Shuffle Favorites",
+                carContext.getString(R.string.jw_action_shuffle_favorites),
+                ((GridItem) items.get(2)).getTitle().toString());
+        assertEquals("Libraries must follow the recents band",
+                carContext.getString(R.string.jw_action_libraries),
+                ((GridItem) items.get(6)).getTitle().toString());
         List<String> titles = new ArrayList<String>();
         for (Item item : items) {
             titles.add(((GridItem) item).getTitle().toString());
         }
-        assertTrue("Library grid must carry the re-homed Now-playing tile",
-                titles.contains(carContext.getString(R.string.jw_action_now_playing)));
-        assertTrue("Library grid must carry the re-homed Libraries tile",
-                titles.contains(carContext.getString(R.string.jw_action_libraries)));
-        // B6: the six category tiles keep RootScreen's frozen order — scan past
-        // the repeat control and require the TILE_TITLE_RES titles in order.
+        // The three recents carry the Resume subtitle.
+        for (int i = 3; i < 6; i++) {
+            assertEquals("Recent must carry the Resume subtitle",
+                    carContext.getString(R.string.jw_subtitle_resume),
+                    ((GridItem) items.get(i)).getText().toString());
+        }
+        // B6: the six category tiles keep RootScreen's frozen order.
         int expected = 0;
-        for (int i = 1; i < items.size() && expected < RootScreen.TILE_KINDS.length; i++) {
-            if (titles.get(i).equals(carContext.getString(RootScreen.TILE_TITLE_RES[expected]))) {
+        for (String title : titles) {
+            if (expected < RootScreen.TILE_KINDS.length
+                    && title.equals(carContext.getString(RootScreen.TILE_TITLE_RES[expected]))) {
                 expected++;
             }
         }
-        assertEquals("All six category tiles must appear in frozen order after controls+recents",
+        assertEquals("All six category tiles must appear in frozen order after Libraries",
                 RootScreen.TILE_KINDS.length, expected);
+    }
+
+    /** Seam B: recents render as tap-to-play (playTrack no-ops with no player). */
+    @Test
+    public void recentTileClickDoesNotCrash() {
+        TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
+        List<Item> items = ((GridTemplate) tabHost.contentFor(TabHostScreen.CONTENT_LIBRARY))
+                .getSingleList().getItems();
+        int before = nav.stackSize();
+        click((GridItem) items.get(3)); // first recent
+        assertEquals("A recent tap plays in place, it must not push a screen",
+                before, nav.stackSize());
+    }
+
+    /** Seam B: Shuffle All success pushes NowPlayingScreen. */
+    @Test
+    public void shuffleAllClickPushesNowPlayingScreen() {
+        TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
+        List<Item> items = ((GridTemplate) tabHost.contentFor(TabHostScreen.CONTENT_LIBRARY))
+                .getSingleList().getItems();
+        int before = nav.stackSize();
+        click((GridItem) items.get(0));
+        assertEquals("Shuffle All must push a screen", before + 1, nav.stackSize());
+        assertTrue("Shuffle All success must push NowPlayingScreen, got "
+                        + screenManager.getTop().getClass().getName(),
+                screenManager.getTop() instanceof NowPlayingScreen);
+    }
+
+    /** Seam B: Shuffle Favorites success pushes NowPlayingScreen. */
+    @Test
+    public void shuffleFavoritesClickPushesNowPlayingScreen() {
+        TabHostScreen tabHost = new TabHostScreen(carContext, api, nav);
+        List<Item> items = ((GridTemplate) tabHost.contentFor(TabHostScreen.CONTENT_LIBRARY))
+                .getSingleList().getItems();
+        int before = nav.stackSize();
+        click((GridItem) items.get(2));
+        assertEquals("Shuffle Favorites must push a screen", before + 1, nav.stackSize());
+        assertTrue("Shuffle Favorites success must push NowPlayingScreen, got "
+                        + screenManager.getTop().getClass().getName(),
+                screenManager.getTop() instanceof NowPlayingScreen);
+    }
+
+    /** Seam B: empty favorites pushes the Favorites catalog, not a dead tap. */
+    @Test
+    public void shuffleFavoritesEmptyPushesFavoritesCatalog() {
+        TabHostScreen tabHost = new TabHostScreen(carContext, new EmptyFavoritesApi(api), nav);
+        List<Item> items = ((GridTemplate) tabHost.contentFor(TabHostScreen.CONTENT_LIBRARY))
+                .getSingleList().getItems();
+        int before = nav.stackSize();
+        click((GridItem) items.get(2));
+        assertEquals("Empty favorites must push a screen", before + 1, nav.stackSize());
+        assertTrue("Empty favorites must push the Favorites CatalogScreen, got "
+                        + screenManager.getTop().getClass().getName(),
+                screenManager.getTop() instanceof CatalogScreen);
+    }
+
+    /** Seam B: a shuffle fetch error pushes a titled retry screen, not silence. */
+    @Test
+    public void shuffleAllErrorPushesRetryScreen() {
+        TabHostScreen tabHost = new TabHostScreen(carContext, new FailingSongsApi(api), nav);
+        List<Item> items = ((GridTemplate) tabHost.contentFor(TabHostScreen.CONTENT_LIBRARY))
+                .getSingleList().getItems();
+        int before = nav.stackSize();
+        click((GridItem) items.get(0));
+        assertEquals("Shuffle error must push a screen", before + 1, nav.stackSize());
+        Template pushed = screenManager.getTop().onGetTemplate();
+        assertTrue("Shuffle error must push a MessageTemplate retry screen, got "
+                + pushed.getClass().getName(), pushed instanceof MessageTemplate);
+        assertNotNull("Pushed retry screen must carry a title",
+                ((MessageTemplate) pushed).getTitle());
+    }
+
+    /** Seam B: a failed recents fetch must not gate the cockpit grid. */
+    @Test
+    public void recentsErrorStillRendersCockpitGrid() {
+        TabHostScreen tabHost = new TabHostScreen(carContext, new FailingRecentsApi(api), nav);
+        Template content = tabHost.contentFor(TabHostScreen.CONTENT_LIBRARY);
+        assertTrue("Cockpit must stay a GridTemplate when recents fail, got "
+                + content.getClass().getName(), content instanceof GridTemplate);
+        List<Item> items = ((GridTemplate) content).getSingleList().getItems();
+        // 3 quick actions + 0 recents + Libraries + 6 category tiles = 10.
+        assertEquals("Failed recents must omit only the recent band", 10, items.size());
+        assertEquals("Shuffle All must stay first when recents fail",
+                carContext.getString(R.string.jw_action_shuffle_all),
+                ((GridItem) items.get(0)).getTitle().toString());
+        assertEquals("Libraries must stay visible when recents fail",
+                carContext.getString(R.string.jw_action_libraries),
+                ((GridItem) items.get(3)).getTitle().toString());
     }
 
     /** B1/B2: the search tab carries the landing row (repeat lives in the tab bar's end action). */
@@ -332,5 +439,130 @@ public class TabHostScreenTest {
         OnClickDelegate delegate = row.getOnClickDelegate();
         assertNotNull("Row must carry a click delegate", delegate);
         delegate.sendClick(new OnDoneCallback() {});
+    }
+
+    /** Same host click path as {@link #click(Row)}, for cockpit GridItems. */
+    private void click(GridItem item) {
+        OnClickDelegate delegate = item.getOnClickDelegate();
+        assertNotNull("GridItem must carry a click delegate", delegate);
+        delegate.sendClick(new OnDoneCallback() {});
+    }
+
+    /** Delegates to the stub API except JUMP_BACK_IN, which always errors. */
+    private static final class FailingRecentsApi implements JellyfinApi {
+        private final JellyfinApi delegate;
+
+        FailingRecentsApi(JellyfinApi delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void page(LibraryQuery query, Callback<PageResult<BaseItemDto>> callback) {
+            if (query.getKind() == LibraryQuery.Kind.JUMP_BACK_IN) {
+                callback.onError(new RuntimeException("recents unavailable"));
+                return;
+            }
+            delegate.page(query, callback);
+        }
+
+        @Override
+        public void search(String term, Callback<PageResult<BaseItemDto>> callback) {
+            delegate.search(term, callback);
+        }
+
+        @Override
+        public void playlistItems(String playlistId, Callback<PageResult<BaseItemDto>> callback) {
+            delegate.playlistItems(playlistId, callback);
+        }
+
+        @Override
+        public void addToPlaylist(String playlistId, List<String> itemIds,
+                                  Callback<Void> callback) {
+            delegate.addToPlaylist(playlistId, itemIds, callback);
+        }
+
+        @Override
+        public void toggleFavorite(String itemId, boolean favorite, Callback<Boolean> callback) {
+            delegate.toggleFavorite(itemId, favorite, callback);
+        }
+    }
+
+    /** Delegates to the stub API except SONGS, which always errors. */
+    private static final class FailingSongsApi implements JellyfinApi {
+        private final JellyfinApi delegate;
+
+        FailingSongsApi(JellyfinApi delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void page(LibraryQuery query, Callback<PageResult<BaseItemDto>> callback) {
+            if (query.getKind() == LibraryQuery.Kind.SONGS) {
+                callback.onError(new RuntimeException("songs unavailable"));
+                return;
+            }
+            delegate.page(query, callback);
+        }
+
+        @Override
+        public void search(String term, Callback<PageResult<BaseItemDto>> callback) {
+            delegate.search(term, callback);
+        }
+
+        @Override
+        public void playlistItems(String playlistId, Callback<PageResult<BaseItemDto>> callback) {
+            delegate.playlistItems(playlistId, callback);
+        }
+
+        @Override
+        public void addToPlaylist(String playlistId, List<String> itemIds,
+                                  Callback<Void> callback) {
+            delegate.addToPlaylist(playlistId, itemIds, callback);
+        }
+
+        @Override
+        public void toggleFavorite(String itemId, boolean favorite, Callback<Boolean> callback) {
+            delegate.toggleFavorite(itemId, favorite, callback);
+        }
+    }
+
+    /** Delegates to the stub API except FAVORITES, which is always empty. */
+    private static final class EmptyFavoritesApi implements JellyfinApi {
+        private final JellyfinApi delegate;
+
+        EmptyFavoritesApi(JellyfinApi delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void page(LibraryQuery query, Callback<PageResult<BaseItemDto>> callback) {
+            if (query.getKind() == LibraryQuery.Kind.FAVORITES) {
+                callback.onSuccess(new PageResult<BaseItemDto>(
+                        Collections.<BaseItemDto>emptyList(), 0, query.getStartIndex()));
+                return;
+            }
+            delegate.page(query, callback);
+        }
+
+        @Override
+        public void search(String term, Callback<PageResult<BaseItemDto>> callback) {
+            delegate.search(term, callback);
+        }
+
+        @Override
+        public void playlistItems(String playlistId, Callback<PageResult<BaseItemDto>> callback) {
+            delegate.playlistItems(playlistId, callback);
+        }
+
+        @Override
+        public void addToPlaylist(String playlistId, List<String> itemIds,
+                                  Callback<Void> callback) {
+            delegate.addToPlaylist(playlistId, itemIds, callback);
+        }
+
+        @Override
+        public void toggleFavorite(String itemId, boolean favorite, Callback<Boolean> callback) {
+            delegate.toggleFavorite(itemId, favorite, callback);
+        }
     }
 }

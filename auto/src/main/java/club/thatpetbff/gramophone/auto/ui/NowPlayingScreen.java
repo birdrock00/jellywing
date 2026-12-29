@@ -5,8 +5,11 @@ package club.thatpetbff.gramophone.auto.ui;
 
 import androidx.car.app.CarContext;
 import androidx.car.app.Screen;
+import androidx.car.app.ScreenManager;
 import androidx.car.app.media.model.MediaPlaybackTemplate;
+import androidx.car.app.model.Action;
 import androidx.car.app.model.Header;
+import androidx.car.app.model.OnClickListener;
 import androidx.car.app.model.Template;
 
 import club.thatpetbff.gramophone.auto.R;
@@ -41,8 +44,40 @@ public class NowPlayingScreen extends Screen {
                 .build();
     }
 
+    /**
+     * Same template as {@link #buildTemplate(CharSequence)} plus an end
+     * header action for the queue. The caller resolves both titles and
+     * supplies the click listener, keeping this seam pure JVM: the
+     * single-argument overload and its test stay untouched.
+     */
+    static Template buildTemplate(CharSequence headerTitle, CharSequence upNextTitle,
+            OnClickListener onUpNext) {
+        Header.Builder header = new Header.Builder().setTitle(headerTitle);
+        if (onUpNext != null) {
+            header.addEndHeaderAction(new Action.Builder()
+                    .setTitle(upNextTitle)
+                    .setOnClickListener(onUpNext)
+                    .build());
+        }
+        return new MediaPlaybackTemplate.Builder()
+                .setHeader(header.build())
+                .build();
+    }
+
     @Override
     public Template onGetTemplate() {
-        return buildTemplate(getCarContext().getString(R.string.jw_root_header));
+        final CarContext context = getCarContext();
+        // No Nav is passed to this screen's constructor at its existing
+        // call sites, so the Up next action pushes via the CarContext
+        // ScreenManager directly.
+        return buildTemplate(context.getString(R.string.jw_root_header),
+                context.getString(R.string.jw_up_next),
+                new OnClickListener() {
+                    @Override
+                    public void onClick() {
+                        context.getCarService(ScreenManager.class)
+                                .push(new QueueScreen(context));
+                    }
+                });
     }
 }
