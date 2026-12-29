@@ -66,7 +66,10 @@ import club.thatpetbff.gramophone.auto.playback.RepeatControl;
  * visible repeat control. {@link RootScreen}'s two root header actions
  * (Now playing, Libraries) are re-homed here as library-tab tiles because
  * TabContents ignores content headers (fact 6) — no predecessor entry point
- * is lost. Row/recents/paging duplication against {@link RootScreen} and
+ * is lost. The library tab is the cockpit (Seam B, auto-redesign-2026-12-29):
+ * {@link CockpitLayout} sequences Shuffle All, Now playing, Shuffle
+ * Favorites, up to three tap-to-play recents, Libraries, then the six
+ * frozen category tiles. Row/recents/paging duplication against {@link RootScreen} and
  * {@link CatalogScreen} is accepted per plan risk R4; each duplicated builder
  * carries a cross-reference comment.
  */
@@ -90,9 +93,12 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
 
     private String activeTab = CONTENT_LIBRARY;
 
-    /** Jump-back-in recents state (replicates RootScreen.fetchRecents, R4). */
-    private boolean recentsLoading = true;
-    private boolean recentsFailed;
+    /**
+     * Jump-back-in recents, best-effort (replicates RootScreen.fetchRecents,
+     * R4). Null until the fetch lands and on failure: the cockpit grid
+     * renders immediately from {@link CockpitLayout} without waiting for
+     * recents, and a failed fetch merely omits the recent band.
+     */
     private List<BaseItemDto> jumpBackIn;
 
     /** Favorites/playlists tab page state; fields mirror CatalogScreen's. */
@@ -203,51 +209,69 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
     // ---- library tab ----
 
     /**
-     * Library grid: [Repeat tile][Now-playing tile][Libraries tile] +
-     * jump-back-in recents + the six frozen category tiles (RootScreen
-     * .TILE_KINDS order untouched; control tiles live OUTSIDE that array,
-     * plan A4 / B6). No header — TabContents ignores content headers (fact 6);
-     * RootScreen's two header actions are re-homed as the tiles below.
+     * Cockpit library grid (Seam B): the sequence is owned by
+     * {@link CockpitLayout} — Shuffle All, Now playing, Shuffle Favorites,
+     * up to three tap-to-play recents, Libraries, then the six frozen
+     * category tiles (RootScreen.TILE_KINDS order untouched). Tiles render
+     * immediately: recents are a best-effort fill-in band, so a pending or
+     * failed recents fetch never replaces the grid with a loading/error
+     * frame. No header — TabContents ignores content headers (fact 6).
      */
     private Template libraryContent() {
         final CarContext context = getCarContext();
-        if (recentsLoading) {
-            return StateScreens.loading(ArtLoader.categoryIcon(context, R.drawable.ic_tab_library),
-                    context.getString(R.string.jw_loading_library));
-        }
-        if (recentsFailed) {
-            return errorContent(context, new Runnable() {
-                @Override
-                public void run() {
-                    fetchRecents();
-                }
-            });
-        }
         ItemList.Builder list = new ItemList.Builder();
-        // Re-homed RootScreen header actions; click wiring identical to
-        // RootScreen.buildHeader (Now playing / Libraries end actions).
-        list.addItem(buildTile(context, context.getString(R.string.jw_action_now_playing),
-                R.drawable.ic_now_playing, new OnClickListener() {
-                    @Override
-                    public void onClick() {
-                        nav.push(new NowPlayingScreen(getCarContext()));
+        int recentIndex = 0;
+        for (CockpitLayout.Entry entry : CockpitLayout.order(
+                jumpBackIn == null ? 0 : jumpBackIn.size())) {
+            switch (entry) {
+                case SHUFFLE_ALL:
+                    list.addItem(buildTile(context,
+                            context.getString(R.string.jw_action_shuffle_all),
+                            R.drawable.ic_shuffle, shuffleListener(LibraryQuery.Kind.SONGS)));
+                    break;
+                case NOW_PLAYING:
+                    // Re-homed RootScreen header action; click wiring
+                    // identical to RootScreen.buildHeader.
+                    list.addItem(buildTile(context,
+                            context.getString(R.string.jw_action_now_playing),
+                            R.drawable.ic_now_playing, new OnClickListener() {
+                                @Override
+                                public void onClick() {
+                                    nav.push(new NowPlayingScreen(getCarContext()));
+                                }
+                            }));
+                    break;
+                case SHUFFLE_FAVORITES:
+                    list.addItem(buildTile(context,
+                            context.getString(R.string.jw_action_shuffle_favorites),
+                            R.drawable.ic_cat_favorites,
+                            shuffleListener(LibraryQuery.Kind.FAVORITES)));
+                    break;
+                case RECENT:
+                    if (recentIndex < jumpBackIn.size()) {
+                        list.addItem(buildRecentItem(context, jumpBackIn.get(recentIndex++)));
                     }
-                }));
-        list.addItem(buildTile(context, context.getString(R.string.jw_action_libraries),
-                R.drawable.ic_libraries, new OnClickListener() {
-                    @Override
-                    public void onClick() {
-                        nav.push(new LibraryPickerScreen(getCarContext(), api, nav));
+                    break;
+                case LIBRARIES:
+                    list.addItem(buildTile(context,
+                            context.getString(R.string.jw_action_libraries),
+                            R.drawable.ic_libraries, new OnClickListener() {
+                                @Override
+                                public void onClick() {
+                                    nav.push(new LibraryPickerScreen(getCarContext(), api, nav));
+                                }
+                            }));
+                    break;
+                case CATEGORIES:
+                    for (int i = 0; i < RootScreen.TILE_KINDS.length; i++) {
+                        list.addItem(buildTile(context,
+                                context.getString(RootScreen.TILE_TITLE_RES[i]),
+                                RootScreen.TILE_ICON_RES[i], catalogListener(context, i)));
                     }
-                }));
-        if (jumpBackIn != null) {
-            for (BaseItemDto recent : jumpBackIn) {
-                list.addItem(buildRecentItem(context, recent));
+                    break;
+                default:
+                    break;
             }
-        }
-        for (int i = 0; i < RootScreen.TILE_KINDS.length; i++) {
-            list.addItem(buildTile(context, context.getString(RootScreen.TILE_TITLE_RES[i]),
-                    RootScreen.TILE_ICON_RES[i], catalogListener(context, i)));
         }
         // Grid chrome mirrors RootScreen.buildTemplate (LARGE items), minus
         // the header TabContents would ignore anyway (fact 6).
@@ -255,6 +279,93 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
                 .setSingleList(list.build())
                 .setItemSize(GridTemplate.ITEM_SIZE_LARGE)
                 .build();
+    }
+
+    /** Shuffle tile click: fetch the first page and play it shuffled. */
+    private OnClickListener shuffleListener(final LibraryQuery.Kind kind) {
+        return new OnClickListener() {
+            @Override
+            public void onClick() {
+                startShuffle(kind);
+            }
+        };
+    }
+
+    private static final int SHUFFLE_PAGE_SIZE = 50;
+
+    /**
+     * Shuffle All (SONGS) / Shuffle Favorites (FAVORITES): fetch the first
+     * {@link #SHUFFLE_PAGE_SIZE} items and play them as one shuffled queue
+     * via Seam A's {@code playTracks}. Every outcome pushes a screen —
+     * success lands on NowPlayingScreen with playback already started;
+     * empty favorites pushes the Favorites catalog (its empty copy is the
+     * recovery path); a fetch error or an empty songs page pushes a
+     * retryable error screen. A shuffle tap never looks dead.
+     */
+    private void startShuffle(final LibraryQuery.Kind kind) {
+        api.page(new LibraryQuery(kind, nav.getLibraryScope(), null, 0,
+                SHUFFLE_PAGE_SIZE, LibraryQuery.Sort.NAME),
+                new JellyfinApi.Callback<PageResult<BaseItemDto>>() {
+                    @Override
+                    public void onSuccess(PageResult<BaseItemDto> result) {
+                        List<BaseItemDto> items = result == null ? null : result.getItems();
+                        if (items == null || items.isEmpty()) {
+                            if (kind == LibraryQuery.Kind.FAVORITES) {
+                                nav.push(new CatalogScreen(getCarContext(), api, nav,
+                                        LibraryQuery.Kind.FAVORITES));
+                            } else {
+                                pushShuffleRetry(kind);
+                            }
+                            return;
+                        }
+                        JellywingMediaLibraryService.playTracks(items, true);
+                        nav.push(new NowPlayingScreen(getCarContext()));
+                    }
+
+                    @Override
+                    public void onError(Exception error) {
+                        pushShuffleRetry(kind);
+                    }
+                });
+    }
+
+    /** Pushed retryable error for a failed/empty shuffle; retry re-runs the fetch. */
+    private void pushShuffleRetry(final LibraryQuery.Kind kind) {
+        nav.push(new ShuffleRetryScreen(getCarContext(), new Runnable() {
+            @Override
+            public void run() {
+                startShuffle(kind);
+            }
+        }, kind == LibraryQuery.Kind.FAVORITES
+                ? R.drawable.ic_cat_favorites : R.drawable.ic_shuffle));
+    }
+
+    /**
+     * Pushed shuffle-failure screen (legal here: pushed screens may carry a
+     * titled {@code MessageTemplate}, tab content may not). Reuses
+     * {@link StateScreens#errorRetryable} exactly as the other screens do;
+     * the retry action re-runs the shuffle fetch. Nested so Seam B needs no
+     * additional ui file.
+     */
+    private static final class ShuffleRetryScreen extends Screen {
+        private final Runnable retry;
+        private final int iconRes;
+
+        ShuffleRetryScreen(CarContext carContext, Runnable retry, int iconRes) {
+            super(carContext);
+            this.retry = retry;
+            this.iconRes = iconRes;
+        }
+
+        @Override
+        public Template onGetTemplate() {
+            CarContext context = getCarContext();
+            return StateScreens.errorRetryable(
+                    ArtLoader.categoryIcon(context, iconRes),
+                    context.getString(R.string.jw_error_generic_title),
+                    context.getString(R.string.jw_error_generic_body),
+                    context.getString(R.string.jw_action_try_again), retry);
+        }
     }
 
     /** Category tile click → the reused CatalogScreen for that kind (as RootScreen's tiles). */
@@ -279,11 +390,19 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
     /**
      * Recents item: square art (or §2.8 fallback) with the Resume subtitle —
      * replicated from RootScreen.buildRecentItem (R4 duplication, accepted).
+     * One tap plays the recent via {@code playTrack(id, item)} (no-op while
+     * no player exists, never a crash); resume is a single tap.
      */
-    private GridItem buildRecentItem(Context context, BaseItemDto recent) {
+    private GridItem buildRecentItem(Context context, final BaseItemDto recent) {
         GridItem.Builder item = new GridItem.Builder()
                 .setTitle(nameOf(recent))
-                .setText(context.getString(R.string.jw_subtitle_resume));
+                .setText(context.getString(R.string.jw_subtitle_resume))
+                .setOnClickListener(new OnClickListener() {
+                    @Override
+                    public void onClick() {
+                        JellywingMediaLibraryService.playTrack(recent.getId(), recent);
+                    }
+                });
         String url = ItemMapper.artUrl(ArtLoader.safeServerUrl(), recent);
         CarIcon art = url == null ? null : artLoader.peek(url);
         if (art == null && url != null) {
@@ -300,23 +419,21 @@ public class TabHostScreen extends Screen implements TabTemplate.TabCallback {
     }
 
     private void fetchRecents() {
-        recentsLoading = true;
-        recentsFailed = false;
         // Same query shape as RootScreen.fetchRecents (JUMP_BACK_IN, R4).
+        // Best-effort only: on error jumpBackIn stays null and the cockpit
+        // renders tiles + categories without the recent band.
         api.page(new LibraryQuery(LibraryQuery.Kind.JUMP_BACK_IN, null, null, 0,
                 RECENTS_PAGE_SIZE, LibraryQuery.Sort.NAME),
                 new JellyfinApi.Callback<PageResult<BaseItemDto>>() {
                     @Override
                     public void onSuccess(PageResult<BaseItemDto> result) {
-                        jumpBackIn = result.getItems();
-                        recentsLoading = false;
+                        jumpBackIn = result == null ? null : result.getItems();
                         invalidate();
                     }
 
                     @Override
                     public void onError(Exception error) {
-                        recentsFailed = true;
-                        recentsLoading = false;
+                        jumpBackIn = null;
                         invalidate();
                     }
                 });

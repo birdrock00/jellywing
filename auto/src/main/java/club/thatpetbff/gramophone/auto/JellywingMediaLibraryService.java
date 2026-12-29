@@ -41,7 +41,9 @@ import club.thatpetbff.gramophone.auto.data.LibraryNode;
 import club.thatpetbff.gramophone.auto.data.LibraryQuery;
 import club.thatpetbff.gramophone.auto.data.PageResult;
 import club.thatpetbff.gramophone.auto.playback.PlaybackReporter;
+import club.thatpetbff.gramophone.auto.playback.QueueSnapshot;
 import club.thatpetbff.gramophone.auto.playback.RepeatControl;
+import club.thatpetbff.gramophone.auto.playback.ShuffleControl;
 import club.thatpetbff.gramophone.auto.playback.StreamUrlFactory;
 
 /**
@@ -68,6 +70,12 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
     /** The live service instance, so the static playback entry point can reach
      *  per-instance state (the emitted-items cache and the reporter). */
     private static volatile JellywingMediaLibraryService sInstance;
+
+    /** Queue entries tracked by the playback entry points, in playback order. */
+    private static volatile List<QueueSnapshot.Entry> sQueueEntries = Collections.emptyList();
+
+    /** Index into {@link #sQueueEntries} of the current item, or -1 when idle. */
+    private static volatile int sQueueCurrentIndex = -1;
 
     /** Synthetic mediaId of the library root node. */
     static final String ROOT_MEDIA_ID = "root";
@@ -141,6 +149,15 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         @Override
         public void onMediaItemTransition(MediaItem item, int reason) {
             currentItemId = item != null ? item.mediaId : null;
+            if (item != null && item.mediaId != null) {
+                List<QueueSnapshot.Entry> entries = sQueueEntries;
+                for (int i = 0; i < entries.size(); i++) {
+                    if (item.mediaId.equals(entries.get(i).getId())) {
+                        sQueueCurrentIndex = i;
+                        break;
+                    }
+                }
+            }
         }
     };
 
@@ -162,6 +179,7 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         reporter = makeReporter();
         sPlayer = player;
         RepeatControl.applyTo(player);
+        ShuffleControl.applyTo(player);
     }
 
     @Override
@@ -173,6 +191,8 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
         }
         reporter = null;
         currentItemId = null;
+        sQueueEntries = Collections.emptyList();
+        sQueueCurrentIndex = -1;
         sInstance = null;
         sPlayer = null;
         session = null;
@@ -240,6 +260,124 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
             return;
         }
 
+        BuiltMediaItem built = buildMediaItem(self, jellyfinItemId, item);
+        if (built.carryHeaders) {
+            // ExoPlayer fetches the stream through its own DataSource, bypassing
+            // Volley's auth, so the auth headers must ride on the HttpDataSource.
+            player.setMediaSource(new DefaultMediaSourceFactory(
+                    new DefaultHttpDataSource.Factory().setDefaultRequestProperties(built.headers))
+                    .createMediaSource(built.mediaItem));
+        } else {
+            player.setMediaItem(built.mediaItem);
+        }
+        player.prepare();
+        player.play();
+
+        sQueueEntries = Collections.singletonList(new QueueSnapshot.Entry(
+                jellyfinItemId,
+                item != null && item.getName() != null ? item.getName() : jellyfinItemId));
+        sQueueCurrentIndex = 0;
+        self.currentItemId = jellyfinItemId;
+        if (self.reporter != null) {
+            self.reporter.onTrackStarted(jellyfinItemId);
+        }
+    }
+
+    /**
+     * Multi-item playback entry point: loads {@code items} as one queue and
+     * starts playing from the first playable item, in list order, with
+     * shuffle mode set to {@code shuffle}. Used for shuffle-all / shuffle-
+     * favorites pages and for play-from-tapped-track queues.
+     *
+     * <p>Never throws on bad input: a null/empty list, a missing player, or
+     * items with no usable id are a no-op (and leave the shuffle intent and
+     * the current queue untouched when nothing playable remains).
+     */
+    public static void playTracks(List<BaseItemDto> items, boolean shuffle) {
+        ExoPlayer player = sPlayer;
+        JellywingMediaLibraryService self = sInstance;
+        if (player == null || self == null || items == null || items.isEmpty()) {
+            return;
+        }
+
+        List<MediaItem> mediaItems = new ArrayList<>(items.size());
+        List<QueueSnapshot.Entry> queueEntries = new ArrayList<>(items.size());
+        String firstId = null;
+        for (BaseItemDto item : items) {
+            if (item == null || item.getId() == null || item.getId().isEmpty()) {
+                continue;
+            }
+            mediaItems.add(buildMediaItem(self, item.getId(), item).mediaItem);
+            queueEntries.add(new QueueSnapshot.Entry(
+                    item.getId(),
+                    item.getName() != null ? item.getName() : item.getId()));
+            if (firstId == null) {
+                firstId = item.getId();
+            }
+        }
+        if (mediaItems.isEmpty()) {
+            return;
+        }
+
+        player.setMediaItems(mediaItems);
+        sQueueEntries = queueEntries;
+        sQueueCurrentIndex = 0;
+        // Silent: apply setShuffleModeEnabled after setMediaItems (which may
+        // reset it) without firing ShuffleControl listeners mid-click.
+        ShuffleControl.setEnabled(shuffle, true);
+        player.prepare();
+        player.play();
+
+        self.currentItemId = firstId;
+        if (self.reporter != null) {
+            self.reporter.onTrackStarted(firstId);
+        }
+    }
+
+    /**
+     * Immutable snapshot of the tracked queue, without touching the player.
+     * Empty when no queue has been loaded; each entry's title comes from
+     * the item's name, falling back to its id.
+     */
+    public static QueueSnapshot queueSnapshot() {
+        return new QueueSnapshot(sQueueEntries, sQueueCurrentIndex, ShuffleControl.isEnabled());
+    }
+
+    /** Seeks to queue position {@code index} and plays. No-op on no player or out of range. */
+    public static void seekToQueueIndex(int index) {
+        ExoPlayer player = sPlayer;
+        if (player == null || index < 0 || index >= sQueueEntries.size()) {
+            return;
+        }
+        player.seekTo(index, 0);
+        player.play();
+        sQueueCurrentIndex = index;
+    }
+
+    /** A built {@link MediaItem} plus the stream auth headers it may need. */
+    private static final class BuiltMediaItem {
+        final MediaItem mediaItem;
+        final Map<String, String> headers;
+        final boolean carryHeaders;
+
+        BuiltMediaItem(MediaItem mediaItem, Map<String, String> headers, boolean carryHeaders) {
+            this.mediaItem = mediaItem;
+            this.headers = headers;
+            this.carryHeaders = carryHeaders;
+        }
+    }
+
+    /**
+     * Builds the playable {@link MediaItem} for one Jellyfin item, reusing
+     * the emitted-items cache / item metadata and the stub-vs-live URI and
+     * header logic shared by {@link #playTrack(String, BaseItemDto)} and
+     * {@link #playTracks(List, boolean)}. Callers guard null/empty ids.
+     * The multi-item path loads via {@code setMediaItems}, so it uses the
+     * built items' URIs only; the single-item path still carries
+     * {@code headers} on its own {@code HttpDataSource} when present.
+     */
+    private static BuiltMediaItem buildMediaItem(
+            JellywingMediaLibraryService self, String jellyfinItemId, BaseItemDto item) {
         MediaItem emitted = self.emittedItems.get(jellyfinItemId);
         String uri;
         Map<String, String> headers = Collections.emptyMap();
@@ -279,23 +417,7 @@ public class JellywingMediaLibraryService extends MediaLibraryService {
                 .setMediaId(jellyfinItemId)
                 .setUri(uri)
                 .build();
-
-        if (carryHeaders) {
-            // ExoPlayer fetches the stream through its own DataSource, bypassing
-            // Volley's auth, so the auth headers must ride on the HttpDataSource.
-            player.setMediaSource(new DefaultMediaSourceFactory(
-                    new DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers))
-                    .createMediaSource(mediaItem));
-        } else {
-            player.setMediaItem(mediaItem);
-        }
-        player.prepare();
-        player.play();
-
-        self.currentItemId = jellyfinItemId;
-        if (self.reporter != null) {
-            self.reporter.onTrackStarted(jellyfinItemId);
-        }
+        return new BuiltMediaItem(mediaItem, headers, carryHeaders);
     }
 
     /**

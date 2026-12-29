@@ -60,4 +60,15 @@
     <string name="jw_tab_playlists">Playlists</string>
     <string name="jw_search_landing">Search songs…</string>
     <string name="jw_load_more">Load more…</string>
+    <!-- Cockpit landing (Seam B, auto-redesign-2026-12-29): shuffle
+         quick actions, the Up next contract shared with Seam C, and
+         queue-row copy. Append-only; no existing string edited or
+         removed. Shuffle success pushes NowPlayingScreen and shuffle
+         failure reuses jw_error_generic_title/body + jw_action_try_again,
+         so no shuffle-feedback string is needed. -->
+    <string name="jw_action_shuffle_all">Shuffle All</string>
+    <string name="jw_action_shuffle_favorites">Shuffle Favorites</string>
+    <string name="jw_up_next">Up next</string>
+    <string name="jw_queue_playing">Playing</string>
+    <string name="jw_queue_empty">Nothing in the queue yet.</string>
 </resources>
